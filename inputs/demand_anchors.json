@@ -1,0 +1,88 @@
+{
+  "E0": 35992346.55501376,
+  "S0": 25342571.431614883,
+  "P0_gwei": 1.0129793454539504,
+  "N_B": 151144,
+  "tau_A_gwei": 0.000226666,
+  "tau_H_gwei": 0.023424363,
+  "base_fee_floor_gwei": 1e-09,
+  "H_blocks": 200,
+  "r_min": 0.05,
+  "r_max": 20.0,
+  "P0_tip_gwei": 0.7279348155156832,
+  "P0_base_fee_gwei": 0.28504452993826723,
+  "starting_base_fee_gwei": 0.084668317,
+  "demand_multiplier_at_target": 2.5364443898170816,
+  "definitions": {
+    "E0, S0": "trace totals of execution_gas = max(total - state, calldata floor) and state_gas over all replay rows (replay_outcome_summary.csv, all outcomes), divided by N_B. Units: gas per source block, Glamsterdam (amsterdam) schedule, pre-refund.",
+    "N_B": "number of non-empty source blocks (cohorts) = (sum exec + sum state) / manifest resolved.demand_reference_gas; the block range has 151,200 numbers, 56 contribute no rows.",
+    "P0_gwei": "manifest resolved.demand_anchor_price_wei: gas-weighted (schedule_gas_used) mean of historical base fee + realised tip over the whole trace.",
+    "tau_H_gwei": "gas-weighted (schedule_gas_used) median of the historical effective tip, min(max_priority_fee, max_fee - base_fee) or gas_price - base_fee for legacy, over the cached trace slice.",
+    "tau_A_gwei": "gas-weighted 1st percentile of strictly positive historical effective tips among transactions in source blocks with gas_used < gas_limit/2 (spare room), cached trace slice. Zero-tip transactions are excluded: they are presumably paid out of band (bundles, builder transactions), which a spam attacker cannot rely on.",
+    "base_fee_floor_gwei": "MIN_BASE_FEE = 1 wei in glamsterdam config.py. The integer EIP-1559 decrement floor(B (T-U) / T / 8) is zero once B < 8T/(T-U), so the settled floor-regime base fee sticks at 13-25 wei, not 1 wei; use B0 from demand_cases.csv, not this value, as the starting base fee.",
+    "H_blocks, r_min, r_max": "manifest config.price_ema_blocks and config.demand_multiplier_bounds.",
+    "demand_multiplier_at_target": "median realised demand multiplier in near-target cells: the quantity, in units of E0+S0, that fills the 100M target under this mix (report: about 2.54)."
+  },
+  "tau_sensitivity_gwei": {
+    "tau_A_literal_minimum": 0.0,
+    "zero_tip_gas_share": 0.03584503552393145,
+    "median_per_block_min_tip_in_spare_blocks": 0.0,
+    "most_common_tip": 0.001,
+    "most_common_tip_gas_share": 0.1230138003255666,
+    "tip_p05_all": 0.000266666
+  },
+  "tip_slice_check": {
+    "blocks": 3999,
+    "block_range": [
+      25300000,
+      25303999
+    ],
+    "timestamps_utc": [
+      "2026-06-12T07:49:35+00:00",
+      "2026-06-12T21:13:23+00:00"
+    ],
+    "share_of_trace_blocks": 0.026458212036203885,
+    "slice_mean_tip_gwei": 0.6055036577567402,
+    "trace_mean_tip_gwei": 0.7279348155156832,
+    "slice_mean_price_gwei": 0.8734999319685319,
+    "trace_mean_price_gwei": 1.0129793454539504,
+    "slice_E0": 35346074.94073518,
+    "slice_S0": 25997491.800450113
+  },
+  "provenance": {
+    "source": "Glamsterdam gas-limit simulation, run 20260907T122124Z (https://ethresear.ch/t/from-60m-to-200m-simulating-glamsterdam-s-fee-market/25957)",
+    "repo": "/Users/maria/Documents/ef/Pricing/glamsterdam-gas-limit-sim",
+    "commit": "5f520edc39d9fa8f51135bb632a6ffc54bccde84",
+    "commit_pinned": "5f520edc39d9fa8f51135bb632a6ffc54bccde84",
+    "run": "20260907T122124Z",
+    "source_block_range": [
+      25168786,
+      25319985
+    ],
+    "analysis_config_hash": "0xaf08989bd9afb7230bf74365d93b4f328ae7dc142f83ce863eecabda4679f347",
+    "schedule_name": "amsterdam",
+    "steady_window_positions": [
+      3000,
+      7199
+    ],
+    "input_sha256": {
+      "manifest": "3c022a60d3b209cab20ecdbb0d1b8886e84d7464aaaf8ee8df0b9484e3f7fd88",
+      "replay_outcome_summary": "a7bafbd006bec5a992aa004b785851791090f7a1dd195c7d89ea619be6faf19d",
+      "per_step": "538b26b563fb63876520adf79b5679f4420af57fb76f5c209091574efe6524c6",
+      "steady_sample": "c9f5de5c0bb95f2b258230202162fe1fa11520f38e5b81cd62f5e63f670c6932",
+      "tip_slice_tx": "bb3eb1c96be19482fff991c025590d1465fcb4b85e6efb46c95fd067d9f94bee",
+      "tip_slice_headers": "f3897dd86ddd02051e8b59c2410a250d7cbb034ab41a2adfb4b3b2d7b1687e29"
+    },
+    "input_paths": {
+      "manifest": "output/20260907T122124Z/manifest.json",
+      "replay_outcome_summary": "output/20260907T122124Z/replay_outcome_summary.csv",
+      "per_step": "output/20260907T122124Z/per_step",
+      "steady_sample": "output/analysis/20260907T122124Z/steady_3000_7200.parquet",
+      "tip_slice_tx": "data/cache/tx_gas_results-afeabda3c66ef310.parquet",
+      "tip_slice_headers": "data/cache/block_headers-e2d92d3d6eb84b09.parquet"
+    },
+    "tip_slice_note": "Only 3,999 of the trace's 151,144 source blocks are cached locally (one ~13 h window on 2026-06-12); tips come from that slice. The full trace needs ClickHouse access and was not fetched.",
+    "script": "scripts/s1c_glamsterdam_inputs.py",
+    "generated_utc": "2026-12-12T07:24:45Z"
+  }
+}

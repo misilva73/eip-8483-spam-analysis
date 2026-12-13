@@ -1,0 +1,150 @@
+{
+  "provenance": {
+    "script": "scripts/s1a_pin_protocol.py",
+    "run_date": "2026-12-13",
+    "eips_repo_commit": "03b1c726e1f3c8a2a3ad3a9793e7253c110bb811",
+    "eips_commit_date": "2026-12-10T10:52:07-07:00",
+    "execution_specs_commit": "a8fb5d463ba3aee0d8df4f7838699997d0a04d60",
+    "execution_specs_branch": "origin/eips/bogota/eip-8483",
+    "constant_fee_pr": "https://github.com/ethereum/EIPs/pull/12906",
+    "constant_fee_pr_head": "bf9a57cc6cd3c5615d62867ba5b92b1e9887f05c",
+    "command": ".venv/bin/python scripts/s1a_pin_protocol.py"
+  },
+  "eip": {
+    "number": 8483,
+    "file": "EIPS/eip-8483.md",
+    "commit": "03b1c726e1f3c8a2a3ad3a9793e7253c110bb811",
+    "status": "Draft",
+    "calldata_bytes": 2014,
+    "storage_words_per_request": 5,
+    "pre_fork_fee_wei": 500000000000000,
+    "target_per_block": 512,
+    "max_dequeue_per_block": 1024,
+    "min_fee_wei": 1,
+    "fee_update_fraction": 17,
+    "EXCESS_PRE_FORK": 115792089237316195423570985008687907853269984665640564039457584007913129639934,
+    "EXCESS_INHIBITOR": 115792089237316195423570985008687907853269984665640564039457584007913129639935
+  },
+  "constant_fee_variant": {
+    "pr": 12906,
+    "head": "bf9a57cc6cd3c5615d62867ba5b92b1e9887f05c",
+    "fee_wei": 500000000000000,
+    "differences": "no per-block count slot and no excess: slot 0 is only the inhibitor flag; fee constant 0.0005 ETH; queue layout, request format and dequeue unchanged"
+  },
+  "unmerged_prs_sensitivity_only": [
+    {
+      "pr": 12911,
+      "title": "Update EIP-8483: add consolidation target and sweep threshold fields",
+      "head": "a1ab451e2bead0968d81c690f8be4018f65c8e12",
+      "earlier_head_seen": "f83b7419a0dcdd86601fd58f5bf52e464e15ca14 (2026-12-12)",
+      "state_when_pinned": "open, unmerged (checked 2026-12-13)",
+      "status_here": "unmerged, sensitivity only; measured in registration_gas.json under pr12911_sensitivity",
+      "record_layout": "w0 = target[40:48] ++ sweep_threshold ++ 0x0000 ++ sender; w1 = pubkey[0:32]; w2 = pubkey[32:48] ++ pq_data[0:16]; w3 = pq_data[16:48]; w4 = pq_data[48:72] ++ target[0:8]; w5 = target[8:40]; calldata = pubkey(48) ++ pq_data(72) ++ target(48) ++ sweep(2) ++ signature(1894)",
+      "change": "adds a 48-byte target_pubkey and a 2-byte sweep_threshold, neither checked by the contract: calldata 2014 -> 2064 bytes, record 5 -> 6 storage words (sweep threshold and last 8 bytes of the target share word 0 with the source address)",
+      "expected_effect": "floor +64*50 = +3,200 gas; honest request writes one more new slot (+97,920 state gas); attacker can zero the unchecked fields, so its non-zero-word count likely stays 2"
+    }
+  ],
+  "contracts": {
+    "validator_runtime": {
+      "file": "inputs/contracts/validator_runtime_eip8483.hex",
+      "bytes": 1297,
+      "keccak256": "0x9c834d0c1bdf2e65eb4070ab448457de21f80f3bdffc227a2ffce1b13b012c22",
+      "sha256": "0x207e4854ac2d0bfd4750722eaaec8485712f5dd369f91812ef84e5542aea524b",
+      "source": "ethereum/EIPs 03b1c726e1f3c8a2a3ad3a9793e7253c110bb811:EIPS/eip-8483.md, section Bytecode",
+      "matches_execution_specs_bin": true
+    },
+    "validator_init": {
+      "file": "inputs/contracts/validator_init_eip8483.hex",
+      "bytes": 1342,
+      "keccak256": "0x7d7f3cfb5203ed178c5320770a17f2884aaad49051b57695ffb514ca44f53895",
+      "sha256": "0x2bb22e59cb508f37e34e97f8047c27b5879f6fce624e24bedeac1a214887e104",
+      "source": "ethereum/EIPs 03b1c726e1f3c8a2a3ad3a9793e7253c110bb811:EIPS/eip-8483.md, section Bytecode"
+    },
+    "builder_runtime": {
+      "file": "inputs/contracts/builder_runtime_eip8483.hex",
+      "bytes": 1275,
+      "keccak256": "0xcd3c2a3262cd9c9353a5f0728a5102efdc93db933745d3a66c9e74654703d09d",
+      "sha256": "0x025ef80bd6c59b9983b57cf85f280a13340e52db5ac766b9bd08148e1c17b9f5",
+      "source": "ethereum/EIPs 03b1c726e1f3c8a2a3ad3a9793e7253c110bb811:EIPS/eip-8483.md, section Bytecode (builder)"
+    },
+    "constant_fee_validator_runtime": {
+      "file": "inputs/contracts/validator_runtime_constant_fee_pr12906.hex",
+      "bytes": 1099,
+      "keccak256": "0x4a2bb019d77ab83051645c36a4899413def2c9851c757f4da95fcaffc87d049d",
+      "sha256": "0x5c5fb3025cdd2991e127cbc7d72ad5f01a8617d9347333d4eef6896a0791c92b",
+      "source": "PR #12906 head bf9a57cc6cd3c5615d62867ba5b92b1e9887f05c (nerolation/EIPs):EIPS/eip-8483.md, section Bytecode",
+      "differs_from_eip": true,
+      "cached_eip_text": "inputs/contracts/pr12906_bf9a57c_eip-8483.md",
+      "sha256_of_cached_text": "0xde4c145849ec2533016db6cbc7d9de04a3d3b0c6b51751886f4e01f4a24b024d"
+    },
+    "pr12911_validator_runtime": {
+      "file": "inputs/contracts/validator_runtime_pr12911.hex",
+      "bytes": 1325,
+      "keccak256": "0xeb4f1d03201c7122e4396c9e33b4199a8c2d6d80ef41e27bceb1af128c8fde37",
+      "sha256": "0xff8b4085cf35341e54ce40ad66eeb301b9777f7c8e2b6deed0babb5dc3df73be",
+      "source": "PR #12911 head a1ab451e2bead0968d81c690f8be4018f65c8e12 (nerolation/EIPs):EIPS/eip-8483.md, section Bytecode",
+      "status": "unmerged, sensitivity only",
+      "cached_eip_text": "inputs/contracts/pr12911_a1ab451_eip-8483.md",
+      "sha256_of_cached_text": "0x00aebf7fd245e3f8b3183cc02cc22a06d556633a0ee80debf5faa48e69b9d00b"
+    }
+  },
+  "fork_rules": {
+    "spec": "ethereum/execution-specs a8fb5d463ba3aee0d8df4f7838699997d0a04d60 (branch eips/bogota/eip-8483), fork `bogota` = Amsterdam rules + EIP-8141 + EIP-8483 prototype",
+    "spec_note": "origin/forks/bogota at 8e378e1ca4ec01ce0fa6fb423bd2c6f843ca51d9 is one commit ahead of the branch's merge base (EIP-8141 frame-transaction floor only); it does not change ordinary transactions.",
+    "eips_in_force_relevant": [
+      "EIP-2780 (decomposed intrinsic: TX_BASE 12,000 + recipient 3,000 + value 6,000)",
+      "EIP-7976 calldata floor (64 gas per calldata byte, all bytes)",
+      "EIP-7981 access-list floor",
+      "EIP-8037 state gas (two block budgets)",
+      "EIP-8038 storage repricing (STORAGE_WRITE 10,000, cold SLOAD 2,100)",
+      "EIP-7778 block gas counts pre-refund gas"
+    ],
+    "eips_not_in_branch": [
+      "EIP-8279 (BAL byte floor) and EIP-8131 (uniform tx-content floor) are not implemented in this branch"
+    ],
+    "constants": {
+      "COST_PER_STATE_BYTE": 1530,
+      "STATE_BYTES_PER_STORAGE_SET": 64,
+      "TX_BASE": 12000,
+      "TX_VALUE_COST": 6000,
+      "COLD_ACCOUNT_ACCESS": 3000,
+      "COLD_STORAGE_ACCESS": 2100,
+      "WARM_ACCESS": 100,
+      "STORAGE_WRITE": 10000,
+      "TX_DATA_TOKEN_STANDARD": 4,
+      "TX_DATA_TOKEN_FLOOR": 16,
+      "TX_MAX_GAS_LIMIT": 16777216,
+      "floor_tokens_per_calldata_byte": 4,
+      "STORAGE_SET_state_gas": 97920,
+      "REFUND_STORAGE_CLEAR": 11616
+    },
+    "state_gas": {
+      "per_new_slot": 97920,
+      "derivation": "STATE_BYTES_PER_STORAGE_SET * COST_PER_STATE_BYTE = 64 * 1530",
+      "when_charged": "SSTORE where the slot's value at the start of the transaction (EIP-2200 'original') is zero, its current value equals the original, and the new value differs: zero to non-zero, once per slot per transaction. Restoring the slot to zero in the same transaction refunds it.",
+      "zero_write_to_empty_slot": "no state gas, no STORAGE_WRITE: only the access cost (2,100 cold / 100 warm)",
+      "overwrite_nonzero": "no state gas; STORAGE_WRITE 10,000 execution gas if the value changes, nothing if it is the same value",
+      "zero_over_nonzero": "STORAGE_WRITE 10,000 plus a refund of 11616 (refunds capped at 1/5 of pre-refund gas, and ignored by block accounting under EIP-7778)",
+      "slot_cleared_earlier_in_block": "pays again: 'original' is per transaction, not per block. A slot zeroed by the previous block's system call (count reset, head/tail reset) pays state gas on its next zero-to-non-zero write.",
+      "slot_written_earlier_in_block": "a slot set from zero by an earlier transaction in the same block is non-zero at the next transaction's start, so later writes pay no state gas (e.g. the per-block request count after the first registration)."
+    },
+    "calldata_floor": {
+      "rule": "EIP-7976 (via the EIP-7623 mechanism): floor = TX_BASE + recipient cost (+ value cost) + 16 * 4 * len(calldata); all bytes count, zero or not",
+      "f_R_with_value": 149896,
+      "f_R_without_value": 143896,
+      "derivation": "12000 + 3000 (+ 6000 if value > 0) + 2014 * 64",
+      "standard_calldata_cost": "4 gas per token; zero byte = 1 token, non-zero byte = 4 tokens (16 gas)"
+    },
+    "floor_and_state_gas": {
+      "sender_pays": "gas_used = max(pre_refund_total - refund, floor), where pre_refund_total includes state gas: state gas counts toward meeting the floor for payment",
+      "block_execution_budget": "execution_gas = max(pre_refund_total - state_gas, floor): state gas does not count toward the floor in the execution dimension",
+      "block_state_budget": "state_gas = max(0, net state gas)",
+      "block_gas_used": "header gas_used = max(sum execution_gas, sum state_gas); the EIP-1559 base fee responds to it; each dimension is capped at the block gas limit",
+      "consequence": "e_R = max(g_R - s_R, f_R) when no refunds; g_R can be less than e_R + s_R"
+    }
+  },
+  "notes": [
+    "The EIP's validator runtime bytecode is byte-identical to execution-specs' validator_pq_registration_request.bin (sys-asm fa4dbd6); the contracts/README.md in execution-specs saying the EIP lags behind is stale for EIP commit 03b1c72.",
+    "Predeploy address is TBD in the EIP; the measurements use execution-specs' provisional 0x0000A087e18201ADFAb5f03b33Cb571F7E158344."
+  ]
+}

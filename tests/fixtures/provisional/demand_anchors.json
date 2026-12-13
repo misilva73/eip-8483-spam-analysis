@@ -1,0 +1,16 @@
+{
+ "E0": 36000000.0,
+ "S0": 25000000.0,
+ "P0_gwei": 1.0,
+ "N_B": 1,
+ "tau_A_gwei": 0.01,
+ "tau_H_gwei": 0.05,
+ "base_fee_floor_gwei": 7e-09,
+ "H_blocks": 200,
+ "r_min": 0.05,
+ "r_max": 20,
+ "provenance": {
+  "source": "PROVISIONAL fixture: tau_A = 0.01 gwei, tau_H = median tip about 0.05 gwei, floor 7 wei placeholder",
+  "provisional": true
+ }
+}

@@ -47,7 +47,19 @@ Under EIP-8037, the Glamsterdam fork gives each block two gas budgets: execution
 | $f_R$ | calldata floor, the minimum gas a transaction with this much calldata must use |
 | $e_R=\max(g_R-s_R,\,f_R)$ | execution gas counted against the block's execution budget |
 
-The calldata floor probably sets $e_R$ at roughly 100k gas. This has an important consequence: 1,024 registrations consume about as much gas as the 100M EIP-1559 target. After activation, the queue can therefore grow only when blocks run above the target, which pushes up the base fee. This depends on $e_R$ being at least about 97.7k gas. Section 4.2 explains the condition and what changes if it fails.
+The fork uses the EIP-7976 calldata floor: 64 gas per byte, so $f_R = 149{,}896$ gas, or 143,896 when no value is sent. A new storage slot costs 97,920 state gas. Running the pinned bytecode on the execution-specs EVM gives the following (see `inputs/registration_gas.json`):
+
+| Case | $g_R$ | $s_R$ | $e_R$ |
+| --- | ---: | ---: | ---: |
+| Honest, new slots (before activation) | 649,421 | 489,600 | 159,821 |
+| Honest, reused slots (after the first queue reset) | 160,126 | 0 | 160,126 |
+| First registration of a block, extra (count slot reset by the system call) | +97,920 | +97,920 | 0 |
+| Attacker junk, new slots, batched 10 per transaction | 291,212 | 195,840 | 130,396 |
+| Attacker junk, reused slots, batched 10 per transaction | 130,396 | 0 | 130,396 |
+
+So $e_R$ is about 150–160k, not the 100k first assumed. This has an important consequence: 1,024 registrations use 133M–164M execution gas, well above the 100M EIP-1559 target. After activation, the queue can therefore grow only when blocks run above the target, which pushes up the base fee. This needs $e_R \ge 97.7$k gas, which holds with 34–64% headroom (Section 4.2).
+
+**The attacker pays less than honest validators.** The contract never checks the BLS key, the leanXMSS parameter can be zero, and the last 36 bytes of PQ data are never read. Junk therefore needs only 2 of the 5 storage words to be non-zero, so it pays 2 new slots of state gas instead of 5. Batching registrations through a relay contract lowers the floor per registration to $128{,}896 + 15{,}000/N$, which saves 13–19%, so the attacker batches.
 
 **State gas is not always paid.** EIP-8037 charges state gas only when a transaction writes to an empty storage slot. EIP-8483 writes each new request at the tail of the queue. When a request is dequeued, the head moves forward, but the data in the old slot is not cleared.
 
@@ -65,7 +77,9 @@ This applies to the attacks as follows:
 
 Draining alone does not make slots reusable. For example, if the queue holds 4,000 requests at positions 0–3,999 and has never been longer, draining 1,024 frees positions 0–1,023, but 512 new requests are written at positions 4,000–4,511, which are new slots, and pay state gas. The freed positions are reused only after the queue empties and resets.
 
-Honest users and the attacker submit the same direct registration. Batching saves only the 21,000-gas transaction overhead, which is small relative to the calldata cost. The model therefore checks batching once and otherwise ignores it.
+Honest validators are assumed to submit direct registrations. That is also the conservative choice for the lockout, because a higher honest $g_R$ means a lower base-fee threshold $B^*$. The attacker submits batched junk, its cheapest accepted request.
+
+After activation, the system call resets the request count every block. So the first registration of each block writes the count slot from zero and pays one extra slot of state gas. If the queue was empty, the tail was reset too, and the extra is two slots. A constant-fee contract has no count slot, so there the extra applies only when the queue was empty.
 
 ### 3.2 Registration fee
 
@@ -108,7 +122,7 @@ Each attack is described the same way: what the attacker does, who it hurts, wha
 | $M_R$ | requests drained from the queue per block (1,024) |
 | $G$, $T_G$ | block gas limit (200M) and EIP-1559 gas target (100M) |
 | $T_R$ | dynamic-fee target (512 registrations per block) |
-| $g_R$, $e_R$, $s_R$ | total, execution and state gas per registration (about 100k in total) |
+| $g_R$, $e_R$, $s_R$ | total, execution and state gas per registration (about 130k–650k, Section 3.1) |
 | $B_0$ | base fee when the attack starts |
 | $\tau_A$, $\tau_H$ | attacker and honest tips per unit of gas |
 | $F$ | registration fee |
@@ -125,17 +139,17 @@ $$
 N_A>M_R\,(t_M-t_A),
 $$
 
-**What limits it: block space.** The attacker's gas pushes the base fee up. Over several days, ordinary users have time to cut back, so the base fee settles at the level where their remaining activity plus the attacker's fills the 100M target. If the attacker's gas alone exceeds the target, ordinary users cannot make enough room, and the base fee rises without limit. The attacker can therefore add at most about $T_G/\max(e_R,s_R)$ registrations per block, using whichever of the two gas budgets a registration fills faster. That is roughly 1,000 per block, about the same as the drain rate $M_R$.
+**What limits it: block space.** The attacker's gas pushes the base fee up. Over several days, ordinary users have time to cut back, so the base fee settles at the level where their remaining activity plus the attacker's fills the 100M target. If the attacker's gas alone exceeds the target, ordinary users cannot make enough room, and the base fee rises without limit. The attacker can therefore add at most $T_G/\max(e_R,s_R)$ registrations per block, using whichever of the two gas budgets a registration fills faster. For 2-word junk, state gas binds: $100\text{M}/195{,}840 = 510$ per block, about half the drain rate $M_R$.
 
-Filling the drain capacity takes $M_R\,(t_M-t_A)$ entries, at most about $M_R$ per block, so the attack is possible only if
+Filling the drain capacity takes $M_R\,(t_M-t_A)$ entries, at most 510 per block, so the attack is possible only if
 
 $$
-t_A-t_D\;\gtrsim\;t_M-t_A:
+t_A-t_D\;\gtrsim\;2\,(t_M-t_A):
 $$
 
-the period before activation must be at least as long as the period from activation to the deadline. This is a limit of block space, not money, so it applies under every fee policy, including gas only. It fails clearly for the central 30 / 90-day timeline and is borderline for 30 / 30 days.
+the period before activation must be at least twice as long as the period from activation to the deadline. This is a limit of block space, not money, so it applies under every fee policy, including gas only. It fails for both tested timelines: the shortfall is 6.0 times for 30 / 90 days and 2.0 times for 30 / 30 days.
 
-**What it costs.** This is needed only in the borderline case. The attacker spreads its entries evenly over the pre-activation period. Each entry costs $g_R(B_{\mathrm{eq}}+\tau_A)+F$, where $B_{\mathrm{eq}}$ is the base fee at which ordinary activity plus the attacker's traffic exactly fills the gas target. $B_{\mathrm{eq}}$ comes from the ordinary demand curve in Section 5.1. In the low-demand regime, where blocks have spare room, $B_{\mathrm{eq}}$ stays at the floor and entries cost little more than the tip.
+**What it costs.** This is needed only if a timeline were close to feasible; none tested is. The attacker spreads its entries evenly over the pre-activation period. Each entry costs $g_R(B_{\mathrm{eq}}+\tau_A)+F$, where $B_{\mathrm{eq}}$ is the base fee at which ordinary activity plus the attacker's traffic exactly fills the gas target. $B_{\mathrm{eq}}$ comes from the ordinary demand curve in Section 5.1. In the low-demand regime, where blocks have spare room, $B_{\mathrm{eq}}$ stays at the floor and entries cost little more than the tip.
 
 ### 4.2 Deadline burst
 
@@ -147,26 +161,26 @@ $$
 a=\left\lfloor\frac{G}{\max(e_R,s_R)}\right\rfloor
 $$
 
-registrations, about 1,970 if $e_R\approx101.6$k gas and old slots are reused ($s_R=0$, Section 3.1). The queue drains $M_R=1{,}024$ per block, so each burst block adds $a-M_R\approx950$ entries. After $n$ burst blocks, the backlog of $n(a-M_R)$ entries takes
+registrations: 1,533 for batched junk in reused slots ($e_R = 130{,}396$, $s_R=0$, Section 3.1). The queue drains $M_R=1{,}024$ per block, so each burst block adds $a-M_R = 509$ entries. After $n$ burst blocks, the backlog of $n(a-M_R)$ entries takes
 
 $$
 \Delta_{\mathrm{burst}}=\frac{n\,(a-M_R)}{M_R}\ \text{blocks}
 $$
 
-to clear, which is about 0.9 blocks of delay per burst block.
+to clear, which is about 0.5 blocks of delay per burst block.
 
-**Who it hurts.** In a FIFO queue, a request waits only for the entries ahead of it, not for those added later. A request submitted *during* the burst waits only for the attacker entries placed before it, and those drain in time. For example, a request submitted in the first burst block waits behind about $a$ entries, roughly two blocks. A request submitted *after* the burst joins behind the whole backlog and is processed only when the backlog clears, $\Delta_{\mathrm{burst}}$ blocks after the burst ends. The attacker therefore ends the burst slightly more than $\Delta_{\mathrm{burst}}$ blocks before the deadline, and everyone who registers in those final $\Delta_{\mathrm{burst}}$ blocks misses.
+**Who it hurts.** In a FIFO queue, a request waits only for the entries ahead of it, not for those added later. A request submitted *during* the burst waits only for the attacker entries placed before it, and those drain in time. For example, a request submitted in the first burst block waits behind about $a$ entries, roughly 1.5 blocks. A request submitted *after* the burst joins behind the whole backlog and is processed only when the backlog clears, $\Delta_{\mathrm{burst}}$ blocks after the burst ends. The attacker therefore ends the burst slightly more than $\Delta_{\mathrm{burst}}$ blocks before the deadline, and everyone who registers in those final $\Delta_{\mathrm{burst}}$ blocks misses.
 
 **Why whole blocks are cheapest.** In every burst block, the first 1,024 registrations only replace what the queue drains. Only the registrations beyond 1,024 grow the backlog, but the attacker pays for all of them. A slower burst adds less per block, so it needs many more blocks and pays for those first 1,024 in each one. For example, to build a backlog of 9,000 entries, about 9 blocks of delay:
 
 | Pace | Registrations per block | Added to backlog per block | Blocks needed | Registrations paid for |
 | --- | --- | --- | --- | --- |
-| Whole blocks | about 1,970 | about 950 | 10 | about 19,700 |
+| Whole blocks | 1,533 | 509 | 18 | about 27,600 |
 | Slow | 1,100 | 76 | about 118 | about 130,000 |
 
 A slower burst also raises the base fee no less in total. It rises more gently per block but for many more blocks, and the 1,024 keep-up registrations alone already use slightly more than the target.
 
-**What limits it: the base fee.** A full block uses twice the target, so the base fee rises by the maximum 12.5% after every burst block. In burst block $k$ it is about $B_0\cdot1.125^k$. Each burst block adds about 0.9 blocks of delay, so each extra block of delay costs about 14% more than the one before. The delay therefore grows only with the logarithm of the budget: ten times the budget buys about 18 more blocks of delay, roughly 3.5 minutes.
+**What limits it: the base fee.** A full block uses twice the target, so the base fee rises by the maximum 12.5% after every burst block. In burst block $k$ it is about $B_0\cdot1.125^k$. Each burst block adds about 0.5 blocks of delay, so each extra block of delay costs about 27% more than the one before. The delay therefore grows only with the logarithm of the budget: ten times the budget buys about 19 more burst blocks, or about 9–10 blocks of delay, roughly 2 minutes.
 
 **What it costs.** Summing over the burst, under gas only or the constant fee:
 
@@ -174,9 +188,9 @@ $$
 C_{\mathrm{burst}}\approx a\left[g_R B_0\,\frac{1.125^{\,n}-1}{0.125}+n\,(g_R\tau_A+F)\right].
 $$
 
-The first term is the base fee, which grows every block. The second covers tips and the registration fee. A constant fee adds only to the second term, so it barely shortens the burst. Under EIP-8483, the dynamic fee grows much faster than the base fee. A burst above 1,024 registrations per block puts at least 512 registrations over the target in every block, which multiplies the fee by about $e^{30}$ per block. A dynamic-fee burst therefore lasts at most about one block.
+The first term is the base fee, which grows every block. The second covers tips and the registration fee. A constant fee adds only to the second term, so it barely shortens the burst. Under EIP-8483, the dynamic fee grows much faster than the base fee. A burst above 1,024 registrations per block puts at least 512 registrations over the target in every block, which multiplies the fee by about $e^{30}$ per block. A dynamic-fee burst therefore lasts at most one block, which buys at most $(a-M_R)/M_R = 0.5$ blocks of delay.
 
-**A cheaper variant to rule out.** The ceiling assumes the queue can only grow when blocks exceed the gas target. That holds if a registration's execution gas $e_R$ is at least $T_G/M_R\approx97.7$k gas, so that 1,024 registrations alone exceed the 100M target. With a calldata floor of about 101.6k gas, it holds, but only by about 4%. If the measured $e_R$ were smaller, an attacker in the low-demand regime could grow the queue slowly without raising the base fee. The cost would then grow in proportion to the budget, and the burst would be much stronger. The gas measurement must confirm the margin.
+**A cheaper variant, ruled out.** The ceiling assumes the queue can only grow when blocks exceed the gas target. That holds if a registration's execution gas $e_R$ is at least $T_G/M_R\approx97.7$k gas, so that 1,024 registrations alone exceed the 100M target. If $e_R$ were smaller, an attacker in the low-demand regime could grow the queue slowly without raising the base fee, and the burst would be much stronger. The measured $e_R$ is 130,396 for batched junk and 160,126 for honest registrations, so the condition holds with 34–64% headroom.
 
 ### 4.3 Lockout
 
@@ -198,7 +212,7 @@ $$
 
 The upper bound applies once ordinary users have cut back completely, which takes a few hours. The block model tracks how quickly that happens. A constant fee makes this lockout cheaper, because it uses up part of what honest validators will pay: the higher $F$, the lower $B^*$.
 
-**Through the dynamic fee (EIP-8483 only).** The attacker submits registrations above the 512-per-block target until the fee reaches $C_H$. That takes about $17\ln(C_H/1\ \text{wei})$ extra registrations, about 590 at $C_H=0.001$ ETH, and costs about $17.5\,C_H$ in total. The attacker then submits exactly 512 registrations per block, which keeps the fee constant. Each one pays about $C_H$, so holding costs about
+**Through the dynamic fee (EIP-8483 only).** The attacker submits registrations above the 512-per-block target until the fee reaches $C_H$. That takes about $17\ln(C_H/1\ \text{wei})$ extra registrations, about 637 at $C_H=0.02$ ETH. They all fit in one block, and together they cost about $17.5\,C_H$. The attacker then submits exactly 512 registrations per block, which keeps the fee constant. Each one pays about $C_H$, so holding costs about
 
 $$
 512\,\bigl(C_H+g_R(B+\tau_A)\bigr)\ \text{per block}.
@@ -212,21 +226,25 @@ $$
 \Delta_{\mathrm{lock}}\approx\frac{W-\text{cost of raising the price}}{\text{holding cost per block}},
 $$
 
-so the window grows in direct proportion to the budget. Since $B^*\approx C_H/g_R$, holding the base fee costs about $(T_G/g_R)\,C_H$ per block: the number of registrations that fit within the gas target, about 1,000, times $C_H$. Holding the dynamic fee costs about $512\,C_H$. **The dynamic fee does not create the lockout attack; it makes an existing attack about twice as cheap.** The base-fee version also prices every user out of the network, which makes it far more visible.
+so the window grows in direct proportion to the budget. Since $B^*\approx C_H/g_R$, holding the base fee costs about $(T_G/g_R)\,C_H$ per block: the number of honest registrations that fit within the gas target, 624 with the measured $g_R$, times $C_H$. Holding the dynamic fee costs about $512\,C_H$, so per block of hold the two are close: a ratio of 1.2 at the upper bound, and within 5% once ordinary users' remaining demand is counted.
 
-### 4.4 Rough sizes
+**The dynamic fee does not create the lockout attack, and it barely changes the cost of holding it. What it makes much cheaper is the ramp:** about $17.5\,C_H$ (0.31 ETH at $C_H = 0.02$ ETH) against about $8\,G B^*$ (about 210 ETH) for the base fee. That matters at small budgets, where the base-fee ramp is unaffordable. The base-fee version also prices every user out of the network, which makes it far more visible.
 
-For intuition before measurement, assume $g_R\approx100$k gas, a starting base fee of 0.01 gwei, $C_H=0.001$ ETH, and $W=5{,}000$ ETH.
+While the dynamic-fee lockout holds, the attacker's own 512 registrations per block add about 67M execution gas, which raises the base fee. That makes honest registrations dearer, which helps the lockout, and makes the attacker's own gas dearer. The two effects nearly cancel.
 
-| Attack | Policy | Rough exposure window |
+### 4.4 Sizes from the step 3 bounds
+
+These use measured gas, the central Glamsterdam demand case ($B_0 = 0.0021$ gwei), $C_H = 0.02$ ETH and $W = 5{,}000$ ETH (see `report/intermediate_report.md`):
+
+| Attack | Policy | Exposure window |
 | --- | --- | --- |
-| Pre-activation backlog | any, 30 / 90-day timeline | none: it would need about 3,000 entries per block, against about 1,000 that fit |
-| Deadline burst | gas only or constant fee | about 110 full blocks, about 20 minutes |
-| Deadline burst | EIP-8483 | under one block |
-| Base-fee lockout | all | about 17 hours |
-| Dynamic-fee lockout | EIP-8483 | about 33 hours |
+| Pre-activation backlog | any | none: at most 510 entries fit per block, against 3,072 needed (30 / 90) or 1,024 (30 / 30) |
+| Deadline burst | gas only or constant fee | 120 full blocks, 60 blocks of delay (12 minutes) |
+| Deadline burst | EIP-8483 | under half a block |
+| Base-fee lockout | gas only / constant 0.0005 ETH | 1.14 h / 1.23 h (a floor: hold cost at its upper bound) |
+| Dynamic-fee lockout | EIP-8483 | 1.61 h |
 
-The lockout is the main attack to focus on, and $C_H$ determines its size. At $C_H=0.1$ ETH, both lockout windows shrink by roughly a factor of 100.
+The lockout is the main attack at large budgets, and $C_H$ determines its size: at $C_H = 0.002$ ETH the lockout windows are 12–20 h. At small budgets, or at $C_H = 0.2$ ETH, the burst sets the window under gas only and the constant fee.
 
 ### 4.5 The exposure window
 
@@ -240,7 +258,7 @@ where $\Delta_{\mathrm{pre}}$ is zero when the pre-activation backlog clears bef
 
 ## 5. The block model
 
-The block model refines the formulas in cases where ordinary demand matters: how much gas ordinary users keep using while a base-fee lockout holds the price high, and the borderline pre-activation backlog. The deadline burst does not need it, because it assumes the attacker takes whole blocks (Section 4.2). The model steps through blocks deterministically using aggregate quantities; it does not simulate individual transactions or a mempool. Each run covers only the attack itself, typically a few hundred to a few thousand blocks.
+The block model refines the formulas in cases where ordinary demand matters: how much gas ordinary users keep using while a base-fee lockout holds the price high, and the base fee while a dynamic-fee lockout holds. The pre-activation backlog is ruled out by block space alone (Section 4.1). The deadline burst does not need it, because it assumes the attacker takes whole blocks (Section 4.2). The model steps through blocks deterministically using aggregate quantities; it does not simulate individual transactions or a mempool. Each run covers only the attack itself, typically a few hundred to a few thousand blocks.
 
 ### 5.1 Ordinary demand
 
@@ -340,10 +358,11 @@ The model treats provisional EIP values as scenario inputs.
 | Input | Central | Other values |
 | --- | --- | --- |
 | Attacker budget $W$ | curve over 100–5,000 ETH | — |
-| Honest willingness to pay $C_H$ | to be justified | low and high values spanning about 100× |
+| Honest willingness to pay $C_H$ | 0.02 ETH (lost rewards of an ejected validator) | 0.002 and 0.2 ETH |
+| Validators that must register $N_H$ | 1,000,000 (snapshot of 677,699, rounded up) | 500,000 |
 | Lead-time target $\Delta^*$ | 1 day | 1 hour and 1 week |
 | Deployment-to-activation / activation-to-deadline | 30 / 90 days | 30 / 30 days |
-| Demand $(L,\epsilon)$ | central Glamsterdam case | low and high cases |
+| Demand $(L,\epsilon)$ | $(1.5, 0.2)$, $B_0 = 0.0021$ gwei, near target | $(1, 0.2)$ floor regime, 20 wei; $(2.5, 0.2)$, 0.37 gwei |
 | Honest arrival profile | uniform, 50% before activation | late rush |
 | Constant fee $F_{\mathrm{const}}$ | 0.0005 ETH | the selected $F^*$ |
 

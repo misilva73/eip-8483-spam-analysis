@@ -1,0 +1,21 @@
+{
+  "provenance": {"source": "PROVISIONAL fixture for step 3 tests", "provisional": true},
+  "budgets_eth": [100, 150, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 4000, 5000],
+  "C_H_eth": {"low": 0.0001, "central": 0.001, "high": 0.01},
+  "C_H_justification": "PROVISIONAL placeholder values",
+  "lead_time_targets_blocks": {"1 hour": 300, "1 day": 7200, "1 week": 50400},
+  "lead_time_central": "1 day",
+  "timelines": [
+    {"name": "30/90", "deploy_to_activation_days": 30, "activation_to_deadline_days": 90, "central": true},
+    {"name": "30/30", "deploy_to_activation_days": 30, "activation_to_deadline_days": 30, "central": false}
+  ],
+  "demand_cases": ["central", "low"],
+  "demand_central": "central",
+  "arrival_profiles": [
+    {"name": "uniform", "description": "provisional", "params": {"pre_activation_fraction": 0.5}},
+    {"name": "late_rush", "description": "provisional", "params": {}}
+  ],
+  "F_const_reference_eth": 0.0005,
+  "F_const_grid_eth": [0, 0.00001, 0.00002, 0.00005, 0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1],
+  "N_H": 1000000
+}

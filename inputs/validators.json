@@ -1,0 +1,89 @@
+{
+  "snapshot_date": "2026-12-12",
+  "snapshot_slot": 15852928,
+  "epoch": 495404,
+  "state_root": "0x064ccc82903167bb619c27ff8f6d3ebd7857856e16105d26ba58d51a0ff977e8",
+  "eligible_validators": 677699,
+  "eligible_by_credential": {
+    "0x00_bls": 8504,
+    "0x01_execution": 640925,
+    "0x02_compounding": 28270
+  },
+  "registrable_now_0x02": 28270,
+  "definition": "Validators that must have PQ material registered before the migration fork, which ejects the rest: active_ongoing + pending_initialized + pending_queued validators, plus new validators waiting in pending_deposits (pubkey not in the active/pending set, >= 32 ETH deposited). active_exiting and active_slashed are excluded. All credential types are counted: only 0x02 can register today (EIP-8483 Rationale), but 0x00/0x01 validators must convert and then register, or be ejected.",
+  "by_status_and_credential": {
+    "active_exiting": {
+      "0x01_execution": {
+        "count": 48209,
+        "mean_effective_balance_eth": 31.999
+      },
+      "0x02_compounding": {
+        "count": 659,
+        "mean_effective_balance_eth": 594.593
+      }
+    },
+    "active_ongoing": {
+      "0x00_bls": {
+        "count": 8504,
+        "mean_effective_balance_eth": 31.971
+      },
+      "0x01_execution": {
+        "count": 639356,
+        "mean_effective_balance_eth": 31.999
+      },
+      "0x02_compounding": {
+        "count": 27528,
+        "mean_effective_balance_eth": 786.714
+      }
+    },
+    "pending_initialized": {
+      "0x01_execution": {
+        "count": 86,
+        "mean_effective_balance_eth": 0.884
+      },
+      "0x02_compounding": {
+        "count": 4,
+        "mean_effective_balance_eth": 1.0
+      }
+    },
+    "pending_queued": {
+      "0x02_compounding": {
+        "count": 1,
+        "mean_effective_balance_eth": 2000.0
+      }
+    }
+  },
+  "pending_deposits": {
+    "entries": 3729,
+    "new_pubkeys": 2232,
+    "new_validators_ge_32eth": 2220
+  },
+  "excluded_exiting_or_slashed": 48868,
+  "total_active_effective_balance_eth": 44321885,
+  "churn": {
+    "activation_exit_churn_eth_per_epoch": 256.0,
+    "pending_deposits_eth": 452509,
+    "pending_deposit_queue_days": 7.86,
+    "exiting_effective_balance_eth": 1934494,
+    "exit_queue_days_upper": 33.58,
+    "note": "225 epochs per day. Queue days assume the whole churn goes to this queue; the exit figure is an upper bound because some exiting validators already passed the queue."
+  },
+  "N_H_central": 677699,
+  "N_H_range": {
+    "low": 500000,
+    "high": 1000000
+  },
+  "N_H_projection_note": "Central N_H is the snapshot count, unrounded. The count is not expected to grow much before a plausible deadline 1-2 years out: since EIP-7251 the activation churn is balance-based (at most 256 ETH per epoch), so new stake can arrive as few large 0x02 validators, and the existing set is shrinking through consolidation (snapshot: 0x02 validators average ~790 ETH). Converting the remaining ~650k 0x00/0x01 validators to 0x02, which registration requires, is the obvious moment for operators to consolidate, which pushes N_H down. Low 500k assumes substantial consolidation; high 1,000,000 is the round figure the EIP's adversarial analysis uses and covers net growth. N_H only scales deadline misses and total honest fees linearly; it does not change any exposure window.",
+  "provenance": {
+    "source": "https://lodestar-mainnet.chainsafe.io (standard Beacon API, public Lodestar node run by ChainSafe)",
+    "endpoints": [
+      "/eth/v1/beacon/headers/finalized (or /headers/{slot})",
+      "/eth/v1/beacon/states/15852928/validators?status=active,pending",
+      "/eth/v1/beacon/states/15852928/pending_deposits"
+    ],
+    "queried_utc": "2026-12-12T07:24:53Z",
+    "eip_commit": "03b1c726e1f3c8a2a3ad3a9793e7253c110bb811",
+    "script": "scripts/s1d_validator_count.py",
+    "cross_check": "Not done: ethpandaops ClickHouse and Dora returned HTTP 401/403 and publicnode.com refuses bulk validator queries (403). The parse is checked internally: every returned record matched the regex."
+  }
+}

@@ -26,6 +26,8 @@ Each attack has a simple cost formula. The aggregate block model is used only to
 
 ## Key steps
 
+Status (13 December 2026): steps 1–3 are done. See [report/intermediate_report.md](report/intermediate_report.md) for the results.
+
 ### 1. Pin and measure the inputs
 
 - Pin the EIP-8483 revision, validator-contract bytecode and fork rules.
@@ -49,7 +51,11 @@ Each attack has a simple cost formula. The aggregate block model is used only to
 ### 4. Refine only the close calls
 
 - Run the aggregate block model only where a formula result lies within a factor of about 2 of a threshold: the lead-time target $\Delta^*$, or the activation-to-deadline window for the pre-activation backlog.
-- Expected runs: holding a base-fee lockout while ordinary demand reacts, and the pre-activation backlog only where block capacity does not already rule it out (the borderline 30 / 30-day timeline).
+- Expected runs, from the step 3 close calls ([report/tables/s3_close_calls.md](report/tables/s3_close_calls.md)):
+  - Holding a base-fee lockout while ordinary demand reacts, for cases near the 1-hour and 1-day targets. The formula's hold cost is an upper bound, so these windows can only grow.
+  - The base fee while a dynamic-fee lockout holds, which step 3 takes from a static equilibrium.
+  - One combined case: a lockout that ends in a burst.
+- The pre-activation backlog needs no run. Block space rules it out in both timelines (shortfall 2.0 at 30 / 30 days), whatever the budget.
 - Start each run with a short warm-up without the attacker, so the attack does not begin while the model is still adjusting from its initial values.
 - Do not simulate quiet periods; queue arithmetic covers them.
 

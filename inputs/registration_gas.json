@@ -1,0 +1,792 @@
+{
+  "provenance": {
+    "script": "scripts/s1b_measure_gas.py",
+    "command": ".venv-evm/bin/python scripts/s1b_measure_gas.py  (after: bash scripts/evm/setup_evm_venv.sh)",
+    "run_date": "2026-12-13",
+    "execution_specs_commit": "a8fb5d463ba3aee0d8df4f7838699997d0a04d60",
+    "fork": "bogota",
+    "bytecode_keccak256": "0x9c834d0c1bdf2e65eb4070ab448457de21f80f3bdffc227a2ffce1b13b012c22",
+    "constant_fee_bytecode_keccak256": "0x4a2bb019d77ab83051645c36a4899413def2c9851c757f4da95fcaffc87d049d",
+    "eips_commit": "03b1c726e1f3c8a2a3ad3a9793e7253c110bb811",
+    "leanxmss_reference": "ethereum/leanxmss-evm-verifier b7378cb contracts/test/helpers/LeanXmssReference.sol (leanVM bindings-v0.23.0-beta.3)"
+  },
+  "cases": {
+    "new_slots": {
+      "g_R": 649421,
+      "s_R": 489600,
+      "e_R": 159821,
+      "f_R": 149896,
+      "exec_gas_raw": 159821,
+      "refund": 0,
+      "description": "all 5 queue words written to empty slots; measured before activation (excess = EXCESS_PRE_FORK, fixed fee, count and tail non-zero)"
+    },
+    "reused_slots": {
+      "g_R": 160126,
+      "s_R": 0,
+      "e_R": 160126,
+      "f_R": 149896,
+      "exec_gas_raw": 160126,
+      "refund": 0,
+      "description": "after activation, queue words overwrite old non-zero honest data; not the first registration of the block; fee 1 wei"
+    },
+    "first_in_block_extra": {
+      "g_R": 97920,
+      "s_R": 97920,
+      "e_R": 0,
+      "exec_gas_raw": 0,
+      "f_R": 0,
+      "description": "extra for the first registration of a block after activation: the request-count slot, reset to 0 by the system call, is written from zero (one new slot). Add second_variant if the queue was empty (tail also reset to 0)",
+      "second_variant_queue_was_empty": {
+        "g_R": 195840,
+        "s_R": 195840,
+        "e_R": 0,
+        "exec_gas_raw": 0,
+        "f_R": 0,
+        "description": "first registration of a block when the queue was empty at block start: count and tail both written from zero (two new slots)"
+      }
+    },
+    "attacker_new_slots": {
+      "g_R": 324403,
+      "s_R": 195840,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 128563,
+      "refund": 0,
+      "nonzero_words": 2,
+      "description": "cheapest junk request that still verifies, into empty slots before activation: zero BLS key, zero leanXMSS parameter, root ground to end in 2 zero bytes, zero pq_data[36:72]; only w0 and w2 non-zero"
+    },
+    "attacker_reused_slots": {
+      "g_R": 149896,
+      "s_R": 0,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 128868,
+      "refund": 0,
+      "nonzero_words": 2,
+      "description": "same junk request after activation, overwriting an earlier junk record with the same zero pattern (w0 and w2 change, zero words stay zero)"
+    }
+  },
+  "attacker_word_analysis": {
+    "word_0": "msg.sender (CALLER), right-aligned: always non-zero",
+    "word_1": "validator_pubkey[0:32]: the contract never checks the BLS key (no decoding, subgroup or non-zero check); only the PoP message hashes it. Can be zero.",
+    "word_2": "validator_pubkey[32:48] ++ pq_data[0:16]: pubkey part can be zero, but pq_data[0:16] is the first 16 bytes of the leanXMSS root, a Keccak output the verifier compares with the path it computes. Zeroing 16 bytes needs ~2^128 work: always non-zero.",
+    "word_3": "pq_data[16:48] = root[16:18] ++ parameter P (18 bytes) ++ pq_data[36:48]. P is a free public parameter (verifier only uses it as hash input), so it can be zero. root[16:18] is ground to zero in ~2^16 hashes by varying a path sibling (siblings are free: only leaf 0 is ever checked). pq_data[36:48] is never read. Can be zero.",
+    "word_4": "pq_data[48:72] (24 bytes, last 8 bytes of the word are padding): never read by the contract. Can be zero.",
+    "min_nonzero_words": 2,
+    "nonzero_words_without_root_grinding": 3,
+    "checks_in_bytecode": "calldatasize == 2014; msg.value >= fee; signature leaf index (bytes 120:124) == 0; digest digit sum == 147; path from leaf 0 reaches pq_data[0:18]. Nothing else."
+  },
+  "per_block_capacity": {
+    "new_slots": 408,
+    "reused_slots": 1249,
+    "attacker_new_slots": 1021,
+    "attacker_reused_slots": 1334
+  },
+  "per_block_capacity_at_target": {
+    "new_slots": 204,
+    "reused_slots": 624,
+    "attacker_new_slots": 510,
+    "attacker_reused_slots": 667
+  },
+  "per_block_capacity_batched": {
+    "new_slots": 408,
+    "reused_slots": 1533,
+    "attacker_new_slots": 1021,
+    "attacker_reused_slots": 1533
+  },
+  "margin_condition": {
+    "T_G_over_M_R": 97656,
+    "e_R_reused": 160126,
+    "holds": true,
+    "e_R_attacker_reused": 149896,
+    "holds_attacker": true,
+    "e_R_attacker_reused_batched": 130396.0,
+    "holds_attacker_batched": true,
+    "ratio_attacker_batched": 1.33525504
+  },
+  "batching": {
+    "n_per_tx": 10,
+    "method": "one transaction (value 0) to a pre-funded relay contract that CALLs the predeploy N times with the fee",
+    "reused_slots": {
+      "g_R": 130396.0,
+      "s_R": 0.0,
+      "e_R": 130396.0,
+      "f_R": 130396.0,
+      "exec_gas_raw": 126901.1
+    },
+    "new_slots": {
+      "g_R": 616196.1,
+      "s_R": 489600.0,
+      "e_R": 130396.0,
+      "f_R": 130396.0,
+      "exec_gas_raw": 126596.1
+    },
+    "attacker_reused_slots": {
+      "g_R": 130396.0,
+      "s_R": 0.0,
+      "e_R": 130396.0,
+      "f_R": 130396.0,
+      "exec_gas_raw": 95676.8
+    },
+    "attacker_new_slots": {
+      "g_R": 291211.8,
+      "s_R": 195840.0,
+      "e_R": 130396.0,
+      "f_R": 130396.0,
+      "exec_gas_raw": 95371.8
+    },
+    "per_registration_saving_gas": 29730,
+    "per_registration_saving_e_R_attacker_reused": 19500,
+    "material": true,
+    "note": "Batching saves the per-transaction base (12,000 + 3,000 + 6,000) and makes the count and tail slots warm and already-modified after the first call (no second cold access or STORAGE_WRITE), minus the relay's CALL overhead. The floor per registration falls to 128,896 + 15,000/N."
+  },
+  "variants": {
+    "new_slots_after_activation": {
+      "g_R": 649726,
+      "s_R": 489600,
+      "e_R": 160126,
+      "f_R": 149896,
+      "exec_gas_raw": 160126,
+      "refund": 0,
+      "description": "honest, after activation, queue past its high-water mark (empty slots), not first in block, fee 1 wei"
+    },
+    "first_registration_ever": {
+      "g_R": 845261,
+      "s_R": 685440,
+      "e_R": 159821,
+      "f_R": 149896,
+      "exec_gas_raw": 159821,
+      "refund": 0,
+      "description": "very first registration after deployment: count and tail also written from zero (7 new slots)"
+    },
+    "attacker_new_slots_no_root_grinding": {
+      "g_R": 432503,
+      "s_R": 293760,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 138743,
+      "refund": 0,
+      "nonzero_words": 3,
+      "description": "junk without grinding the root: w0, w2, w3 non-zero"
+    },
+    "attacker_reused_over_honest_data": {
+      "g_R": 149896,
+      "s_R": 0,
+      "e_R": 158868,
+      "f_R": 149896,
+      "exec_gas_raw": 158868,
+      "refund": 31773,
+      "nonzero_words": 2,
+      "description": "junk over old honest data: zero writes clear 3 slots (refund, not counted by block accounting)"
+    },
+    "attacker_new_slots_after_activation": {
+      "g_R": 324708,
+      "s_R": 195840,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 128868,
+      "refund": 0,
+      "nonzero_words": 2,
+      "description": "junk into empty slots after activation"
+    }
+  },
+  "constant_fee_contract": {
+    "new_slots": {
+      "g_R": 637180,
+      "s_R": 489600,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 147580,
+      "refund": 0,
+      "description": "constant-fee bytecode, honest, empty slots"
+    },
+    "reused_slots": {
+      "g_R": 149896,
+      "s_R": 0,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 147580,
+      "refund": 0,
+      "description": "constant-fee bytecode, honest, overwrite old data, queue non-empty"
+    },
+    "first_in_block_queue_was_empty": {
+      "g_R": 245500,
+      "s_R": 97920,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 147580,
+      "refund": 0,
+      "description": "constant-fee bytecode, honest, queue empty at block start: tail written from zero, queue words overwrite old data"
+    },
+    "attacker_new_slots": {
+      "g_R": 312162,
+      "s_R": 195840,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 116322,
+      "refund": 0,
+      "nonzero_words": 2,
+      "description": "constant-fee bytecode, junk, empty slots"
+    },
+    "attacker_reused_slots": {
+      "g_R": 149896,
+      "s_R": 0,
+      "e_R": 149896,
+      "f_R": 149896,
+      "exec_gas_raw": 116322,
+      "refund": 0,
+      "nonzero_words": 2,
+      "description": "constant-fee bytecode, junk over junk"
+    },
+    "cross_check_vs_existing_analysis": {
+      "existing": {
+        "new_slots": [
+          637229,
+          489600
+        ],
+        "after_activation": [
+          149896,
+          0
+        ],
+        "first_of_block": [
+          245549,
+          97920
+        ]
+      },
+      "measured": {
+        "new_slots": [
+          637180,
+          489600
+        ],
+        "after_activation": [
+          149896,
+          0
+        ],
+        "first_of_block": [
+          245500,
+          97920
+        ]
+      }
+    }
+  },
+  "gas_only_policy": {
+    "note": "Gas-only policy: a contract with no fee would take value 0, so TX_VALUE_COST (6,000) drops out of both the intrinsic cost and the floor. Estimated from the constant-fee bytecode with the 6,000 removed analytically (the bytecodes require msg.value >= fee > 0).",
+    "f_R": 143896
+  },
+  "pop_verification_gas": {
+    "samples": 40,
+    "exec_raw_excl_calldata_min": 160224,
+    "exec_raw_excl_calldata_max": 160404,
+    "range": 180,
+    "chain_hashes_per_signature": 69,
+    "samples_detail": [
+      {
+        "exec_raw": 160128,
+        "calldata_zero_bytes": 10,
+        "n0": 11,
+        "n1": 9,
+        "n2": 18,
+        "n3": 34,
+        "exec_raw_excl_calldata": 160248
+      },
+      {
+        "exec_raw": 160159,
+        "calldata_zero_bytes": 11,
+        "n0": 9,
+        "n1": 10,
+        "n2": 22,
+        "n3": 31,
+        "exec_raw_excl_calldata": 160291
+      },
+      {
+        "exec_raw": 160169,
+        "calldata_zero_bytes": 12,
+        "n0": 8,
+        "n1": 11,
+        "n2": 23,
+        "n3": 30,
+        "exec_raw_excl_calldata": 160313
+      },
+      {
+        "exec_raw": 160123,
+        "calldata_zero_bytes": 14,
+        "n0": 9,
+        "n1": 10,
+        "n2": 22,
+        "n3": 31,
+        "exec_raw_excl_calldata": 160291
+      },
+      {
+        "exec_raw": 160218,
+        "calldata_zero_bytes": 10,
+        "n0": 7,
+        "n1": 15,
+        "n2": 18,
+        "n3": 32,
+        "exec_raw_excl_calldata": 160338
+      },
+      {
+        "exec_raw": 160188,
+        "calldata_zero_bytes": 12,
+        "n0": 7,
+        "n1": 9,
+        "n2": 30,
+        "n3": 26,
+        "exec_raw_excl_calldata": 160332
+      },
+      {
+        "exec_raw": 160127,
+        "calldata_zero_bytes": 10,
+        "n0": 11,
+        "n1": 8,
+        "n2": 20,
+        "n3": 33,
+        "exec_raw_excl_calldata": 160247
+      },
+      {
+        "exec_raw": 160196,
+        "calldata_zero_bytes": 12,
+        "n0": 7,
+        "n1": 17,
+        "n2": 14,
+        "n3": 34,
+        "exec_raw_excl_calldata": 160340
+      },
+      {
+        "exec_raw": 160220,
+        "calldata_zero_bytes": 15,
+        "n0": 4,
+        "n1": 14,
+        "n2": 29,
+        "n3": 25,
+        "exec_raw_excl_calldata": 160400
+      },
+      {
+        "exec_raw": 160146,
+        "calldata_zero_bytes": 12,
+        "n0": 9,
+        "n1": 9,
+        "n2": 24,
+        "n3": 30,
+        "exec_raw_excl_calldata": 160290
+      },
+      {
+        "exec_raw": 160167,
+        "calldata_zero_bytes": 14,
+        "n0": 7,
+        "n1": 12,
+        "n2": 24,
+        "n3": 29,
+        "exec_raw_excl_calldata": 160335
+      },
+      {
+        "exec_raw": 160135,
+        "calldata_zero_bytes": 13,
+        "n0": 9,
+        "n1": 10,
+        "n2": 22,
+        "n3": 31,
+        "exec_raw_excl_calldata": 160291
+      },
+      {
+        "exec_raw": 160216,
+        "calldata_zero_bytes": 12,
+        "n0": 6,
+        "n1": 16,
+        "n2": 19,
+        "n3": 31,
+        "exec_raw_excl_calldata": 160360
+      },
+      {
+        "exec_raw": 160099,
+        "calldata_zero_bytes": 12,
+        "n0": 11,
+        "n1": 4,
+        "n2": 28,
+        "n3": 29,
+        "exec_raw_excl_calldata": 160243
+      },
+      {
+        "exec_raw": 160173,
+        "calldata_zero_bytes": 12,
+        "n0": 8,
+        "n1": 15,
+        "n2": 15,
+        "n3": 34,
+        "exec_raw_excl_calldata": 160317
+      },
+      {
+        "exec_raw": 160126,
+        "calldata_zero_bytes": 10,
+        "n0": 11,
+        "n1": 7,
+        "n2": 22,
+        "n3": 32,
+        "exec_raw_excl_calldata": 160246
+      },
+      {
+        "exec_raw": 160130,
+        "calldata_zero_bytes": 15,
+        "n0": 8,
+        "n1": 8,
+        "n2": 29,
+        "n3": 27,
+        "exec_raw_excl_calldata": 160310
+      },
+      {
+        "exec_raw": 160191,
+        "calldata_zero_bytes": 16,
+        "n0": 5,
+        "n1": 18,
+        "n2": 18,
+        "n3": 31,
+        "exec_raw_excl_calldata": 160383
+      },
+      {
+        "exec_raw": 160248,
+        "calldata_zero_bytes": 11,
+        "n0": 5,
+        "n1": 15,
+        "n2": 24,
+        "n3": 28,
+        "exec_raw_excl_calldata": 160380
+      },
+      {
+        "exec_raw": 160044,
+        "calldata_zero_bytes": 15,
+        "n0": 12,
+        "n1": 6,
+        "n2": 21,
+        "n3": 33,
+        "exec_raw_excl_calldata": 160224
+      },
+      {
+        "exec_raw": 160144,
+        "calldata_zero_bytes": 14,
+        "n0": 8,
+        "n1": 10,
+        "n2": 25,
+        "n3": 29,
+        "exec_raw_excl_calldata": 160312
+      },
+      {
+        "exec_raw": 160260,
+        "calldata_zero_bytes": 10,
+        "n0": 5,
+        "n1": 15,
+        "n2": 24,
+        "n3": 28,
+        "exec_raw_excl_calldata": 160380
+      },
+      {
+        "exec_raw": 160138,
+        "calldata_zero_bytes": 15,
+        "n0": 8,
+        "n1": 16,
+        "n2": 13,
+        "n3": 35,
+        "exec_raw_excl_calldata": 160318
+      },
+      {
+        "exec_raw": 160138,
+        "calldata_zero_bytes": 13,
+        "n0": 9,
+        "n1": 13,
+        "n2": 16,
+        "n3": 34,
+        "exec_raw_excl_calldata": 160294
+      },
+      {
+        "exec_raw": 160227,
+        "calldata_zero_bytes": 13,
+        "n0": 5,
+        "n1": 18,
+        "n2": 18,
+        "n3": 31,
+        "exec_raw_excl_calldata": 160383
+      },
+      {
+        "exec_raw": 160090,
+        "calldata_zero_bytes": 15,
+        "n0": 10,
+        "n1": 10,
+        "n2": 19,
+        "n3": 33,
+        "exec_raw_excl_calldata": 160270
+      },
+      {
+        "exec_raw": 160162,
+        "calldata_zero_bytes": 11,
+        "n0": 9,
+        "n1": 13,
+        "n2": 16,
+        "n3": 34,
+        "exec_raw_excl_calldata": 160294
+      },
+      {
+        "exec_raw": 160159,
+        "calldata_zero_bytes": 13,
+        "n0": 8,
+        "n1": 13,
+        "n2": 19,
+        "n3": 32,
+        "exec_raw_excl_calldata": 160315
+      },
+      {
+        "exec_raw": 160191,
+        "calldata_zero_bytes": 12,
+        "n0": 7,
+        "n1": 12,
+        "n2": 24,
+        "n3": 29,
+        "exec_raw_excl_calldata": 160335
+      },
+      {
+        "exec_raw": 160078,
+        "calldata_zero_bytes": 16,
+        "n0": 10,
+        "n1": 10,
+        "n2": 19,
+        "n3": 33,
+        "exec_raw_excl_calldata": 160270
+      },
+      {
+        "exec_raw": 160070,
+        "calldata_zero_bytes": 15,
+        "n0": 11,
+        "n1": 11,
+        "n2": 14,
+        "n3": 36,
+        "exec_raw_excl_calldata": 160250
+      },
+      {
+        "exec_raw": 160170,
+        "calldata_zero_bytes": 14,
+        "n0": 7,
+        "n1": 15,
+        "n2": 18,
+        "n3": 32,
+        "exec_raw_excl_calldata": 160338
+      },
+      {
+        "exec_raw": 160220,
+        "calldata_zero_bytes": 12,
+        "n0": 6,
+        "n1": 20,
+        "n2": 11,
+        "n3": 35,
+        "exec_raw_excl_calldata": 160364
+      },
+      {
+        "exec_raw": 160272,
+        "calldata_zero_bytes": 11,
+        "n0": 4,
+        "n1": 18,
+        "n2": 21,
+        "n3": 29,
+        "exec_raw_excl_calldata": 160404
+      },
+      {
+        "exec_raw": 160112,
+        "calldata_zero_bytes": 15,
+        "n0": 9,
+        "n1": 11,
+        "n2": 20,
+        "n3": 32,
+        "exec_raw_excl_calldata": 160292
+      },
+      {
+        "exec_raw": 160157,
+        "calldata_zero_bytes": 13,
+        "n0": 8,
+        "n1": 11,
+        "n2": 23,
+        "n3": 30,
+        "exec_raw_excl_calldata": 160313
+      },
+      {
+        "exec_raw": 160161,
+        "calldata_zero_bytes": 11,
+        "n0": 9,
+        "n1": 12,
+        "n2": 18,
+        "n3": 33,
+        "exec_raw_excl_calldata": 160293
+      },
+      {
+        "exec_raw": 160161,
+        "calldata_zero_bytes": 13,
+        "n0": 8,
+        "n1": 15,
+        "n2": 15,
+        "n3": 34,
+        "exec_raw_excl_calldata": 160317
+      },
+      {
+        "exec_raw": 160177,
+        "calldata_zero_bytes": 15,
+        "n0": 6,
+        "n1": 13,
+        "n2": 25,
+        "n3": 28,
+        "exec_raw_excl_calldata": 160357
+      },
+      {
+        "exec_raw": 160183,
+        "calldata_zero_bytes": 11,
+        "n0": 8,
+        "n1": 13,
+        "n2": 19,
+        "n3": 32,
+        "exec_raw_excl_calldata": 160315
+      }
+    ],
+    "fit": {
+      "model": "exec = c + a*n0 + b*n1 (n2, n3 implied by 72 digits summing to 147)",
+      "c": 160470.0,
+      "a": -20.999999999999087,
+      "b": 1.00000000000323,
+      "max_abs_residual": 5.820766091346741e-11,
+      "model_extreme_min": 159987.00000000003,
+      "model_extreme_max": 160504.00000000012
+    }
+  },
+  "notes": [
+    "Proofs of possession are made with scripts/evm/leanxmss.py; the port verifies the 5 execution-specs fixture proofs (chain 1). Measurements use chain id 1.",
+    "Honest e_R is set by execution gas (about 160k), not by the calldata floor (149,896): the dynamic-fee bytecode writes the count slot (12,100 gas) and the honest calldata is almost all non-zero bytes at 16 gas.",
+    "Junk requests have about 104 more zero calldata bytes and 3 zero SSTOREs (2,100 each instead of 12,100), so their execution gas falls below the floor and e_R = f_R.",
+    "In the reused-slot case, writing zero over old non-zero data costs STORAGE_WRITE and earns a refund the sender keeps (g_R falls) but block accounting ignores (EIP-7778), so e_R is unchanged.",
+    "Before activation the count and tail slots never reset, so there is no first-in-block extra; after activation the count resets every block (+1 new slot for the first registration) and the tail resets when the queue empties.",
+    "per_block_capacity uses G = 200M on the larger of the two budgets; per_block_capacity_at_target uses T_G = 100M, the relevant cap for a sustained pre-activation backlog that does not raise the base fee without bound."
+  ],
+  "pr12911_sensitivity": {
+    "status": "open PR, unmerged: sensitivity only; the main cases above use the merged revision 03b1c72",
+    "pr": 12911,
+    "head": "a1ab451e2bead0968d81c690f8be4018f65c8e12",
+    "bytecode_keccak256": "0xeb4f1d03201c7122e4396c9e33b4199a8c2d6d80ef41e27bceb1af128c8fde37",
+    "calldata_bytes": 2064,
+    "storage_words_per_request": 6,
+    "layout": "w0 = target[40:48] ++ sweep ++ 0x0000 ++ sender; w1 = pubkey[0:32]; w2 = pubkey[32:48] ++ pq_data[0:16]; w3 = pq_data[16:48]; w4 = pq_data[48:72] ++ target[0:8]; w5 = target[8:40]",
+    "cases": {
+      "new_slots": {
+        "g_R": 760659,
+        "s_R": 587520,
+        "e_R": 173139,
+        "f_R": 153096,
+        "exec_gas_raw": 173139,
+        "refund": 0,
+        "nonzero_words": 6,
+        "description": "honest, before activation, all 6 words into empty slots"
+      },
+      "reused_slots": {
+        "g_R": 173444,
+        "s_R": 0,
+        "e_R": 173444,
+        "f_R": 153096,
+        "exec_gas_raw": 173444,
+        "refund": 0,
+        "description": "honest, after activation, overwriting old honest data, not first in block"
+      },
+      "first_in_block_extra": {
+        "g_R": 97920,
+        "s_R": 97920,
+        "e_R": 0,
+        "exec_gas_raw": 0,
+        "f_R": 0,
+        "description": "first registration of a block after activation: count slot from zero",
+        "second_variant_queue_was_empty": {
+          "g_R": 195840,
+          "s_R": 195840,
+          "e_R": 0,
+          "exec_gas_raw": 0,
+          "f_R": 0,
+          "description": "queue empty at block start: count and tail from zero"
+        }
+      },
+      "attacker_new_slots": {
+        "g_R": 327133,
+        "s_R": 195840,
+        "e_R": 153096,
+        "f_R": 153096,
+        "exec_gas_raw": 131293,
+        "refund": 0,
+        "nonzero_words": 2,
+        "description": "junk with target_pubkey and sweep_threshold zeroed, empty slots, before activation"
+      },
+      "attacker_reused_slots": {
+        "g_R": 153096,
+        "s_R": 0,
+        "e_R": 153096,
+        "f_R": 153096,
+        "exec_gas_raw": 131598,
+        "refund": 0,
+        "nonzero_words": 2,
+        "description": "same junk after activation over earlier junk with the same zero pattern"
+      }
+    },
+    "per_block_capacity": {
+      "new_slots": 340,
+      "reused_slots": 1153,
+      "attacker_new_slots": 1021,
+      "attacker_reused_slots": 1306
+    },
+    "per_block_capacity_at_target": {
+      "new_slots": 170,
+      "reused_slots": 576,
+      "attacker_new_slots": 510,
+      "attacker_reused_slots": 653
+    },
+    "batching": {
+      "n_per_tx": 10,
+      "attacker_reused_slots": {
+        "g_R": 133596.0,
+        "s_R": 0.0,
+        "e_R": 133596.0,
+        "f_R": 133596.0,
+        "exec_gas_raw": 98413.5
+      },
+      "attacker_new_slots": {
+        "g_R": 293948.5,
+        "s_R": 195840.0,
+        "e_R": 133596.0,
+        "f_R": 133596.0,
+        "exec_gas_raw": 98108.5
+      }
+    },
+    "per_block_capacity_batched": {
+      "attacker_new_slots": 1021,
+      "attacker_reused_slots": 1497
+    },
+    "min_nonzero_words": 2,
+    "delta_vs_merged": {
+      "new_slots": {
+        "g_R": 111238,
+        "s_R": 97920,
+        "e_R": 13318,
+        "f_R": 3200,
+        "exec_gas_raw": 13318
+      },
+      "reused_slots": {
+        "g_R": 13318,
+        "s_R": 0,
+        "e_R": 13318,
+        "f_R": 3200,
+        "exec_gas_raw": 13318
+      },
+      "attacker_new_slots": {
+        "g_R": 2730,
+        "s_R": 0,
+        "e_R": 3200,
+        "f_R": 3200,
+        "exec_gas_raw": 2730
+      },
+      "attacker_reused_slots": {
+        "g_R": 3200,
+        "s_R": 0,
+        "e_R": 3200,
+        "f_R": 3200,
+        "exec_gas_raw": 2730
+      }
+    }
+  }
+}
