@@ -26,7 +26,7 @@ Each attack has a simple cost formula. The aggregate block model is used only to
 
 ## Key steps
 
-Status (13 December 2026): steps 1–3 are done. See [report/intermediate_report.md](report/intermediate_report.md) for the results.
+Status (13 December 2026): all steps are done. See [report/final_report.md](report/final_report.md) for the answers; [report/intermediate_report.md](report/intermediate_report.md) records steps 1–3 as they stood before the block-model refinement.
 
 ### 1. Pin and measure the inputs
 

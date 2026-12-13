@@ -1,0 +1,87 @@
+{
+  "E_per_multiplier": 37333231.07611285,
+  "S_per_multiplier": 25242078.29194825,
+  "kappa": 1.0582886144884591,
+  "H_blocks": 200,
+  "headroom_classes": [
+    [
+      1.1615237163729923,
+      0.2
+    ],
+    [
+      1.5938062261528068,
+      0.2
+    ],
+    [
+      2.3778952953559362,
+      0.2
+    ],
+    [
+      4.058630584099515,
+      0.2
+    ],
+    [
+      16.041772004553547,
+      0.2
+    ]
+  ],
+  "reference_tip_wei": 727934815.5156832,
+  "starting_base_fee_wei": 84668317,
+  "gas_limit_start": 60000000,
+  "per_case": {
+    "low": {
+      "cell": "e0.2_d1.0_p16",
+      "E_per_multiplier": 37561567.88113064,
+      "S_per_multiplier": 25382066.38220322,
+      "mean_exec": 73028737.18496667,
+      "mean_state": 49348852.02085714,
+      "mean_binding": 77941496.32705238,
+      "kappa": 1.0672715883015027,
+      "mean_multiplier": 1.9442409171011532
+    },
+    "central": {
+      "cell": "e0.2_d1.5_p16",
+      "E_per_multiplier": 37327201.404457405,
+      "S_per_multiplier": 25247099.652683504,
+      "mean_exec": 94565530.83270952,
+      "mean_state": 63961542.543,
+      "mean_binding": 100077381.68862857,
+      "kappa": 1.05828604574398,
+      "mean_multiplier": 2.533421399800335
+    },
+    "high": {
+      "cell": "e0.2_d2.5_p16",
+      "E_per_multiplier": 37339260.747768305,
+      "S_per_multiplier": 25237056.931213003,
+      "mean_exec": 94591588.26324762,
+      "mean_state": 63933551.42614286,
+      "mean_binding": 100105443.86699525,
+      "kappa": 1.0582911832329382,
+      "mean_multiplier": 2.5331643418233374
+    }
+  },
+  "definitions": {
+    "E_per_multiplier, S_per_multiplier": "settled-window (positions 3000-7199, 50 runs) sum of arrived execution / state gas over sum of the realised demand multiplier, mean of the central and high cells. The trace anchors E0, S0 in demand_anchors.json are 36.0M / 25.3M; the simulator's sampler delivers about 3.7% more execution gas per unit multiplier.",
+    "kappa": "settled-window mean of max(block exec, block state) over mean block exec, mean of the near-target cells. A deterministic mix with fixed exec/state ratio has kappa = 1; the stochastic per-block mix makes the binding budget larger on average, which is what sets the simulator's base fee.",
+    "headroom_classes": "gas-weighted quintile midpoints (q10..q90) of max_fee / block base fee for dynamic-fee transactions in the cached slice; a queued transaction arriving at base fee B_a stays includable while B <= h B_a (sim.workload.adapt_bids scales the cap with the arrival base fee). Legacy transactions (8% of gas) are lumped in.",
+    "tip curve": "glamsterdam_tip_curve.csv: mean_tip_slice_wei = gas-weighted mean of the simulator's adapted tip at base fee B over the cached slice; mean_tip_wei rescales it log-linearly in B to the simulator's realised mean tip at the three settled cases (demand_cases.csv mean_tip_sim_gwei); share_tip_le_tauA = gas share with adapted tip <= tau_A."
+  },
+  "provenance": {
+    "repo": "/Users/maria/Documents/ef/Pricing/glamsterdam-gas-limit-sim",
+    "commit": "5f520edc39d9fa8f51135bb632a6ffc54bccde84",
+    "run": "20260907T122124Z",
+    "analysis_config_hash": "0xaf08989bd9afb7230bf74365d93b4f328ae7dc142f83ce863eecabda4679f347",
+    "inputs": {
+      "tip_slice_tx": "data/cache/tx_gas_results-afeabda3c66ef310.parquet",
+      "tip_slice_headers": "data/cache/block_headers-e2d92d3d6eb84b09.parquet",
+      "per_step_low": "output/20260907T122124Z/per_step/e0.2_d1.0_p16.parquet",
+      "per_step_central": "output/20260907T122124Z/per_step/e0.2_d1.5_p16.parquet",
+      "per_step_high": "output/20260907T122124Z/per_step/e0.2_d2.5_p16.parquet"
+    },
+    "input_sha256": {
+      "tip_slice_tx": "bb3eb1c96be19482fff991c025590d1465fcb4b85e6efb46c95fd067d9f94bee"
+    },
+    "script": "scripts/s4_calibration.py",
+    "generated_utc": "2026-12-13T08:29:53Z"
+  }
+}
