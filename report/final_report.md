@@ -75,7 +75,7 @@ EIP-8483 queues post-quantum key registrations in a contract. After activation t
 **Inputs and scenarios.** Inputs are pinned in `inputs/`. Details are in the intermediate report, Section 2, and appendices [A](sections/1a_protocol.md), [B](sections/1b_demand.md) and [C](sections/2_scenarios.md).
 
 - Gas per registration is measured on the fork's EVM (Section 6.1).
-- Ordinary demand comes from the published Glamsterdam fee-market run at a 200M gas limit, with elasticity $\epsilon$ = 0.2 and three demand levels: low, central and high. Section 6.5 tests $\epsilon$ from 0.1 to 1.0.
+- Ordinary demand comes from the published [Glamsterdam fee-market run](https://ethresear.ch/t/from-60m-to-200m-simulating-glamsterdam-s-fee-market/25957) at a 200M gas limit, with elasticity $\epsilon$ = 0.2 and three demand levels: low, central and high. Section 6.5 tests $\epsilon$ from 0.1 to 1.0.
 - $N_H = 1{,}000{,}000$ validators must register, rounded up from a snapshot of 677,699. It scales honest totals, not $\Delta$.
 - $C_H$ = 0.002 / **0.02** / 0.2 ETH (central in bold). It is grounded in what an ejected validator loses, 0.013–0.059 ETH for a 32 ETH validator, and it is a judgement, not a measurement.
 - 12 attacker budgets from 100 to 5,000 ETH. Security targets of 1 hour, 1 day and 1 week.

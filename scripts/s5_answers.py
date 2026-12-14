@@ -377,6 +377,7 @@ def make_figures(inp, exm, fg, fs, fig, dcen, ch_cen, tl_cen, pnames, N, src):
     import matplotlib.pyplot as plt
     import seaborn as sns
     from matplotlib.lines import Line2D
+    from matplotlib.ticker import FuncFormatter
 
     sns.set_theme(style="whitegrid", context="paper")
     pal = dict(zip(PL.values(), sns.color_palette("colorblind", 3)))
@@ -404,12 +405,14 @@ def make_figures(inp, exm, fg, fs, fig, dcen, ch_cen, tl_cen, pnames, N, src):
             ax.plot(g.W_eth, g.delta_hours, color=pal[pol], lw=1.4)
             for st, gg in g.groupby("set_l"):
                 ax.scatter(gg.W_eth, gg.delta_hours, color=pal[pol], marker=markers[st], s=22, zorder=3)
-        ax.set(xscale="log", yscale="log", xlabel="attacker budget (ETH)", title=f"honest willingness to pay {inp.C_H_eth[ch]:g} ETH")
-        target_lines(ax, labels=ax is axes[0])
+        ax.set(yscale="log", xlabel="attacker budget (ETH)", title=f"honest willingness to pay {inp.C_H_eth[ch]:g} ETH")
+        ax.set_xlim(left=0)
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:g}"))
+        target_lines(ax, labels=True)
     axes[0].set_ylabel("longest delay the attacker can cause (hours)")
     h1 = [Line2D([], [], color=c, lw=1.4, label=p) for p, c in pal.items()]
     h2 = [Line2D([], [], color="k", marker=mk, ls="", label=f"set by {s}") for s, mk in markers.items() if s in set(cen.set_l)]
-    axes[-1].legend(handles=h1 + h2, fontsize=6, loc="lower right")
+    axes[-1].legend(handles=h1 + h2, fontsize=6, loc="upper right", bbox_to_anchor=(1, 0.86))
     f.suptitle(f"Exposure window against attacker budget (demand {dcen}, timeline {tl_cen}; source {src})", fontsize=8)
     f.tight_layout(); f.savefig(fig / "s5_delta_vs_budget.png", dpi=160); plt.close(f)
 
