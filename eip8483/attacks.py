@@ -44,7 +44,7 @@ def policy_first_extra(bytecode: str, queue_was_empty: bool, count_extra: GasCas
 
     EIP-8483: the system call resets the request-count slot every block, so the first registration
     re-creates it (count_extra), plus the tail if the queue was empty (count_tail_extra).
-    Constant fee (PR #12906) and gas only (derived from it): no count slot; only the tail is
+    Constant fee (PR #12906) and gas-only (derived from it): no count slot; only the tail is
     re-created, and only when the queue was empty at block start (tail_extra), else nothing.
     """
     if bytecode == "eip8483":

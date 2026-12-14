@@ -1,4 +1,4 @@
-**Base-fee lockout window (blocks) under other demand-response settings, gas only, central demand**
+**Base-fee lockout window (blocks) under other demand-response settings, gas-only, central demand**
 
 | C_H (ETH) | W (ETH) | upper bound (formula) | static demand (step 3 indicative) | H = 200, κ fitted (main) | H = 1 (instant response) | H = 1,000 (slow response) | κ = 1 |
 | --- | --- | --- | --- | --- | --- | --- | --- |

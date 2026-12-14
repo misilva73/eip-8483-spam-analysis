@@ -238,7 +238,7 @@ def main(argv=None) -> int:
         for i, ch in enumerate((0.002, 0.02)):
             for j, W in enumerate(W_ROWS):
                 ax = axes[i, j]
-                for k, pol in enumerate(["gas only", "constant 0.0005 ETH", "EIP-8483"]):
+                for k, pol in enumerate(["gas-only", "constant 0.0005 ETH", "EIP-8483"]):
                     s = sub[(sub.C_H_eth == ch) & (sub.W_eth == W) & (sub.policy == pol)].sort_values("epsilon")
                     l, = ax.plot(s.epsilon, s.delta_hours_refined, marker="o", label=pol)
                     ax.axhline(float(s[s.variant == MAIN].delta_lock_base.iloc[0]) / BLOCKS_PER_HOUR, color=l.get_color(), ls="--", lw=1)

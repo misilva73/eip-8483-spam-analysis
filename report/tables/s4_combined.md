@@ -1,4 +1,4 @@
-**Combined attack: base-fee lockout ending in a deadline burst (central demand, C_H = 0.02 ETH, gas only); windows in blocks**
+**Combined attack: base-fee lockout ending in a deadline burst (central demand, C_H = 0.02 ETH, gas-only); windows in blocks**
 
 | W (ETH) | burst blocks n | hold blocks k | burst backlog (entries) | after burst: backlog clears (blocks) | after burst: price-out (blocks) | exposure (blocks) | spend (ETH) | burst spend (ETH) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

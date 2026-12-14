@@ -191,7 +191,7 @@ def test_honest_cost_no_attack(inp):
     c = hc[(hc.policy == "constant") & (hc.profile == "late_rush")]
     assert c.total_fees_eth_1000000.to_numpy() == pytest.approx(500.0)
     assert (hc[hc.policy == "gas_only"].total_fees_eth_1000000 == 0).all()
-    # gas only: new-slot gas = state gas + max(constant-fee raw exec - 6,000, gas-only floor)
+    # gas-only: new-slot gas = state gas + max(constant-fee raw exec - 6,000, gas-only floor)
     assert g.loc["gas_only", "gas_pre"] == 489_600 + 143_896
 
 

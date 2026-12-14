@@ -66,7 +66,7 @@ Ten registrations sent in one transaction through a pre-funded relay contract sa
 
 ### Margin condition
 
-The burst ceiling needs $e_R \ge T_G/M_R = 97{,}656$, so that 1,024 registrations alone exceed the 100M target. It holds with room to spare in every case: 160,126 for honest (1.64 times), 149,896 for junk (1.53 times) and 130,396 for batched junk (1.34 times). Under gas only, $f_R = 143{,}896$, and batched it comes to about the same 129k–130k. The slow, base-fee-neutral queue growth of MODEL.md §4.2 is ruled out.
+The burst ceiling needs $e_R \ge T_G/M_R = 97{,}656$, so that 1,024 registrations alone exceed the 100M target. It holds with room to spare in every case: 160,126 for honest (1.64 times), 149,896 for junk (1.53 times) and 130,396 for batched junk (1.34 times). Under gas-only, $f_R = 143{,}896$, and batched it comes to about the same 129k–130k. The slow, base-fee-neutral queue growth of MODEL.md §4.2 is ruled out.
 
 ### Cross-check against the existing analysis (constant-fee bytecode)
 

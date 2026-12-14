@@ -39,7 +39,7 @@ REFINED = {
     "cost_fees_eth": "cost_fees_eth_refined",
 }
 S3_REGEN = "MPLCONFIGDIR=$TMPDIR/mpl .venv/bin/python scripts/s3_bounds.py"
-POLICY_LABEL = {"gas_only": "gas only", "constant": "constant 0.0005 ETH", "eip8483": "EIP-8483"}
+POLICY_LABEL = {"gas_only": "gas-only", "constant": "constant 0.0005 ETH", "eip8483": "EIP-8483"}
 ATTACK_LABEL = {"burst": "deadline burst", "lockout_base_fee": "base-fee lockout", "lockout_dynamic_fee": "dynamic-fee lockout",
                 "pre_activation": "pre-activation backlog", "none": "none", "priced_out": "fee alone prices out honest validators"}
 ATTACK_LETTER = {"burst": "b", "lockout_base_fee": "L", "lockout_dynamic_fee": "D", "pre_activation": "P", "none": "-"}

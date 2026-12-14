@@ -1,4 +1,4 @@
-**Deadline burst under gas only and the constant fee: whole blocks bought (n), closed form vs integer iteration**
+**Deadline burst under gas-only and the constant fee: whole blocks bought (n), closed form vs integer iteration**
 
 | demand | policy | W_eth | n (iteration) | n (closed form, 1.125) | n (closed form, r_eff) | Δ burst (blocks) | burn_eth | tips_eth | fees_eth | Δ burst (min) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

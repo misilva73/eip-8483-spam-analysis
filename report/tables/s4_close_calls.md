@@ -2,24 +2,24 @@
 
 | policy | C_H | demand | W | base formula | base model | dyn formula | dyn model | Δ formula | Δ refined | set by (formula) | set by (refined) | base ratio model/formula | dyn ratio model/formula | meets 1 hour: formula → refined | meets 1 day: formula → refined |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| gas only | low | low | 300 | 199 | 274 | – | – | 199 | 274 | lockout_base_fee | lockout_base_fee | 1.37 | – | yes → yes | yes → yes |
-| gas only | low | low | 500 | 344 | 462 | – | – | 344 | 462 | lockout_base_fee | lockout_base_fee | 1.34 | – | no → no | yes → yes |
-| gas only | low | low | 700 | 488 | 649 | – | – | 488 | 649 | lockout_base_fee | lockout_base_fee | 1.33 | – | no → no | yes → yes |
-| gas only | low | central | 300 | 200 | 331 | – | – | 200 | 331 | lockout_base_fee | lockout_base_fee | 1.65 | – | yes → no | yes → yes |
-| gas only | low | central | 500 | 344 | 552 | – | – | 344 | 552 | lockout_base_fee | lockout_base_fee | 1.6 | – | no → no | yes → yes |
-| gas only | low | central | 700 | 488 | 773 | – | – | 488 | 773 | lockout_base_fee | lockout_base_fee | 1.58 | – | no → no | yes → yes |
-| gas only | low | high | 300 | 200 | 532 | – | – | 200 | 532 | lockout_base_fee | lockout_base_fee | 2.65 | – | yes → no | yes → yes |
-| gas only | low | high | 500 | 345 | 875 | – | – | 345 | 875 | lockout_base_fee | lockout_base_fee | 2.54 | – | no → no | yes → yes |
-| gas only | low | high | 700 | 489 | 1.22e+03 | – | – | 489 | 1.22e+03 | lockout_base_fee | lockout_base_fee | 2.49 | – | no → no | yes → yes |
-| gas only | central | low | 3e+03 | 200 | 242 | – | – | 200 | 242 | lockout_base_fee | lockout_base_fee | 1.21 | – | yes → yes | yes → yes |
-| gas only | central | low | 4e+03 | 272 | 327 | – | – | 272 | 327 | lockout_base_fee | lockout_base_fee | 1.2 | – | yes → no | yes → yes |
-| gas only | central | low | 5e+03 | 344 | 411 | – | – | 344 | 411 | lockout_base_fee | lockout_base_fee | 1.2 | – | no → no | yes → yes |
-| gas only | central | central | 3e+03 | 199 | 270 | – | – | 199 | 270 | lockout_base_fee | lockout_base_fee | 1.36 | – | yes → yes | yes → yes |
-| gas only | central | central | 4e+03 | 271 | 362 | – | – | 271 | 362 | lockout_base_fee | lockout_base_fee | 1.34 | – | yes → no | yes → yes |
-| gas only | central | central | 5e+03 | 343 | 455 | – | – | 343 | 455 | lockout_base_fee | lockout_base_fee | 1.33 | – | no → no | yes → yes |
-| gas only | central | high | 3e+03 | 199 | 343 | – | – | 199 | 343 | lockout_base_fee | lockout_base_fee | 1.72 | – | yes → no | yes → yes |
-| gas only | central | high | 4e+03 | 271 | 457 | – | – | 271 | 457 | lockout_base_fee | lockout_base_fee | 1.69 | – | yes → no | yes → yes |
-| gas only | central | high | 5e+03 | 343 | 571 | – | – | 343 | 571 | lockout_base_fee | lockout_base_fee | 1.66 | – | no → no | yes → yes |
+| gas-only | low | low | 300 | 199 | 274 | – | – | 199 | 274 | lockout_base_fee | lockout_base_fee | 1.37 | – | yes → yes | yes → yes |
+| gas-only | low | low | 500 | 344 | 462 | – | – | 344 | 462 | lockout_base_fee | lockout_base_fee | 1.34 | – | no → no | yes → yes |
+| gas-only | low | low | 700 | 488 | 649 | – | – | 488 | 649 | lockout_base_fee | lockout_base_fee | 1.33 | – | no → no | yes → yes |
+| gas-only | low | central | 300 | 200 | 331 | – | – | 200 | 331 | lockout_base_fee | lockout_base_fee | 1.65 | – | yes → no | yes → yes |
+| gas-only | low | central | 500 | 344 | 552 | – | – | 344 | 552 | lockout_base_fee | lockout_base_fee | 1.6 | – | no → no | yes → yes |
+| gas-only | low | central | 700 | 488 | 773 | – | – | 488 | 773 | lockout_base_fee | lockout_base_fee | 1.58 | – | no → no | yes → yes |
+| gas-only | low | high | 300 | 200 | 532 | – | – | 200 | 532 | lockout_base_fee | lockout_base_fee | 2.65 | – | yes → no | yes → yes |
+| gas-only | low | high | 500 | 345 | 875 | – | – | 345 | 875 | lockout_base_fee | lockout_base_fee | 2.54 | – | no → no | yes → yes |
+| gas-only | low | high | 700 | 489 | 1.22e+03 | – | – | 489 | 1.22e+03 | lockout_base_fee | lockout_base_fee | 2.49 | – | no → no | yes → yes |
+| gas-only | central | low | 3e+03 | 200 | 242 | – | – | 200 | 242 | lockout_base_fee | lockout_base_fee | 1.21 | – | yes → yes | yes → yes |
+| gas-only | central | low | 4e+03 | 272 | 327 | – | – | 272 | 327 | lockout_base_fee | lockout_base_fee | 1.2 | – | yes → no | yes → yes |
+| gas-only | central | low | 5e+03 | 344 | 411 | – | – | 344 | 411 | lockout_base_fee | lockout_base_fee | 1.2 | – | no → no | yes → yes |
+| gas-only | central | central | 3e+03 | 199 | 270 | – | – | 199 | 270 | lockout_base_fee | lockout_base_fee | 1.36 | – | yes → yes | yes → yes |
+| gas-only | central | central | 4e+03 | 271 | 362 | – | – | 271 | 362 | lockout_base_fee | lockout_base_fee | 1.34 | – | yes → no | yes → yes |
+| gas-only | central | central | 5e+03 | 343 | 455 | – | – | 343 | 455 | lockout_base_fee | lockout_base_fee | 1.33 | – | no → no | yes → yes |
+| gas-only | central | high | 3e+03 | 199 | 343 | – | – | 199 | 343 | lockout_base_fee | lockout_base_fee | 1.72 | – | yes → no | yes → yes |
+| gas-only | central | high | 4e+03 | 271 | 457 | – | – | 271 | 457 | lockout_base_fee | lockout_base_fee | 1.69 | – | yes → no | yes → yes |
+| gas-only | central | high | 5e+03 | 343 | 571 | – | – | 343 | 571 | lockout_base_fee | lockout_base_fee | 1.66 | – | no → no | yes → yes |
 | constant 0.0005 ETH | low | low | 200 | 184 | 259 | – | – | 184 | 259 | lockout_base_fee | lockout_base_fee | 1.41 | – | yes → yes | yes → yes |
 | constant 0.0005 ETH | low | low | 300 | 284 | 392 | – | – | 284 | 392 | lockout_base_fee | lockout_base_fee | 1.38 | – | yes → no | yes → yes |
 | constant 0.0005 ETH | low | low | 500 | 484 | 658 | – | – | 484 | 658 | lockout_base_fee | lockout_base_fee | 1.36 | – | no → no | yes → yes |

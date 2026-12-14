@@ -12,12 +12,12 @@ Unless stated, numbers are for the central case: Glamsterdam central demand, the
 
 **What changed from the intermediate report (steps 1–3).**
 
-- **Base-fee lockouts are longer once ordinary demand reacts:** 1.2–1.9 times in the low-demand case, 1.3–3.0 times in the central case, and 1.7–4.8 times in the high-demand case. The largest ratios are at small budgets, where little budget is left for the hold after the ramp. At $C_H = 0.02$ ETH and 5,000 ETH, gas only goes from 1.14 h to 1.52 h.
+- **Base-fee lockouts are longer once ordinary demand reacts:** 1.2–1.9 times in the low-demand case, 1.3–3.0 times in the central case, and 1.7–4.8 times in the high-demand case. The largest ratios are at small budgets, where little budget is left for the hold after the ramp. At $C_H = 0.02$ ETH and 5,000 ETH, gas-only goes from 1.14 h to 1.52 h.
 - **Under EIP-8483, the base-fee lockout now sets the window** at $C_H$ = 0.002 and 0.02 ETH from about 1,000 ETH, not the dynamic-fee lockout. At $C_H = 0.02$ ETH and 5,000 ETH, the base-fee lockout gives 1.70 h against 1.62 h for the dynamic-fee lockout.
-- **This contradicts intermediate finding 7.** EIP-8483's window at large budgets is now 12% above gas only (1.70 h against 1.52 h), not about 40%. The excess comes from EIP-8483's higher honest gas, 160k against 144k per registration, which lowers the base fee needed to lock honest validators out. It does not come from the dynamic fee's cheap ramp.
+- **This contradicts intermediate finding 7.** EIP-8483's window at large budgets is now 12% above gas-only (1.70 h against 1.52 h), not about 40%. The excess comes from EIP-8483's higher honest gas, 160k against 144k per registration, which lowers the base fee needed to lock honest validators out. It does not come from the dynamic fee's cheap ramp.
 - **The window now depends on the demand case:** higher demand gives longer base-fee lockouts.
 
-### Question 1: gas only
+### Question 1: gas-only
 
 **How close to the deadline the attacker can make registering unsafe.** The tables below give the exposure window $\Delta(W)$, the attack that sets it, and the extra misses.
 
@@ -61,13 +61,13 @@ b = deadline burst, L = base-fee lockout.
 
 | $C_H$ (ETH) | policy | $\Delta$ at 1,000 ETH | misses (uniform / late rush) | $\Delta$ at 5,000 ETH | misses (uniform / late rush) |
 | --- | --- | --- | --- | --- | --- |
-| 0.002 | gas only | 3.68 h (L) | 852 / 15,339 | 18.4 h (L) | 4,263 / 76,730 |
+| 0.002 | gas-only | 3.68 h (L) | 852 / 15,339 | 18.4 h (L) | 4,263 / 76,730 |
 | 0.002 | constant 0.0005 ETH | 5.30 h (L) | 1,227 / 22,086 | 26.5 h (L) | 6,135 / 103,479 |
 | 0.002 | EIP-8483 | 4.14 h (L) | 959 / 17,270 | 20.7 h (L) | 4,798 / 86,356 |
-| 0.02 | gas only | 0.28 h (L) | 64 / 1,148 | 1.52 h (L) | 351 / 6,318 |
+| 0.02 | gas-only | 0.28 h (L) | 64 / 1,148 | 1.52 h (L) | 351 / 6,318 |
 | 0.02 | constant 0.0005 ETH | 0.30 h (L) | 69 / 1,238 | 1.63 h (L) | 377 / 6,777 |
 | 0.02 | EIP-8483 | 0.31 h (L) | 73 / 1,310 | 1.70 h (L) | 394 / 7,091 |
-| 0.2 | gas only | 0.18 h (b) | 41 / 732 | 0.22 h (b) | 50 / 898 |
+| 0.2 | gas-only | 0.18 h (b) | 41 / 732 | 0.22 h (b) | 50 / 898 |
 | 0.2 | constant 0.0005 ETH | 0.18 h (b) | 41 / 732 | 0.22 h (b) | 51 / 912 |
 | 0.2 | EIP-8483 | 0.03 h (D) | 7 / 129 | 0.16 h (D) | 36 / 648 |
 
@@ -78,8 +78,8 @@ D = dynamic-fee lockout. The full grid is in [s5_q1q2_window.md](../tables/s5_q1
 - **At small budgets, or when validators pay up, EIP-8483 is clearly safer.** It kills the burst, and its dynamic-fee lockout costs about $512\,C_H$ per block to hold.
   - At $C_H = 0.2$ ETH it gives 0.03–0.16 h against 0.18–0.22 h.
   - At $C_H = 0.02$ ETH it gives 0.03 h against 0.13 h at 100 ETH. The two policies cross between 500 and 700 ETH.
-- **At large budgets, the three policies differ by little at $C_H = 0.02$ ETH:** 1.52 / 1.63 / 1.70 h at 5,000 ETH for gas only, the constant fee and EIP-8483. All three are set by the same base-fee lockout. The constant fee lengthens it because the fee uses up part of $C_H$. EIP-8483 lengthens it because its honest registration needs more gas.
-- **At $C_H = 0.002$ ETH, the 0.0005 ETH constant fee is clearly the least safe:** 26.5 h against 20.7 h for EIP-8483 and 18.4 h for gas only at 5,000 ETH. Here the fee uses up a quarter of $C_H$.
+- **At large budgets, the three policies differ by little at $C_H = 0.02$ ETH:** 1.52 / 1.63 / 1.70 h at 5,000 ETH for gas-only, the constant fee and EIP-8483. All three are set by the same base-fee lockout. The constant fee lengthens it because the fee uses up part of $C_H$. EIP-8483 lengthens it because its honest registration needs more gas.
+- **At $C_H = 0.002$ ETH, the 0.0005 ETH constant fee is clearly the least safe:** 26.5 h against 20.7 h for EIP-8483 and 18.4 h for gas-only at 5,000 ETH. Here the fee uses up a quarter of $C_H$.
 - **So, against these attacks, replacing the dynamic fee with a 0.0005 ETH constant fee makes validators safer only by 0.07 h, at $C_H = 0.02$ ETH and large budgets.** It makes them less safe at small budgets, at $C_H = 0.2$ ETH, and at $C_H = 0.002$ ETH.
 
 **How each fee changes the cost of each attack** (5,000 ETH, $C_H = 0.02$ ETH; [s5_attack_fee_effect.md](../tables/s5_attack_fee_effect.md)):
@@ -105,7 +105,7 @@ D = dynamic-fee lockout. The full grid is in [s5_q1q2_window.md](../tables/s5_q1
 
 | policy | per registration, before / after activation (ETH) | total fees $N_H F$, uniform / late rush (ETH) | total incl. gas, uniform / late rush (ETH) |
 | --- | --- | --- | --- |
-| gas only | 0.000016 / 0.0000037 | 0 / 0 | 9.9 / 6.2 |
+| gas-only | 0.000016 / 0.0000037 | 0 / 0 | 9.9 / 6.2 |
 | constant 0.0005 ETH | 0.000516 / 0.000504 | 500 / 500 | 510 / 506 |
 | EIP-8483 | 0.000517 / 0.0000041 | 250 / 100 | 260 / 107 |
 
@@ -116,7 +116,7 @@ EIP-8483 charges 0.0005 ETH only to the share that registers before activation: 
 - **Lockouts.** A lockout holds the price just above $C_H$, so a validator who still registers pays about $C_H$ and the rest wait. At $C_H = 0.02$ ETH that is about 40 times the normal 0.0005 ETH.
   - Under the base-fee lockout, 0.0195–0.02 ETH of that price is burned gas.
   - Under the dynamic-fee lockout, 0.0177 ETH is the registration fee and 0.0018 ETH is gas.
-- **Burst.** After a 120-block burst the base fee is 2,890 gwei, so an honest registration under gas only or the constant fee costs 0.42 ETH. Honest validators wait about 23 blocks for the base fee to fall back below the lockout level.
+- **Burst.** After a 120-block burst the base fee is 2,890 gwei, so an honest registration under gas-only or the constant fee costs 0.42 ETH. Honest validators wait about 23 blocks for the base fee to fall back below the lockout level.
 - **EIP-8483 burst.** The one-block burst leaves an excess of about 800, so the fee is about 290 ETH for one block, and it is back under $C_H$ within a block.
 
 ### Question 3: choosing a constant fee

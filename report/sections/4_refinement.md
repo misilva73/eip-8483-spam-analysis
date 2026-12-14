@@ -43,7 +43,7 @@ The near-target cases land within 5% of Glamsterdam's base fee. The low case lan
 
 **Headline: central demand, 30/90, exposure window in hours** (formula → model). The full table, including the burst and $C_H = 0.2$ ETH, is in `report/tables/s4_headline.md`.
 
-| $C_H$ (ETH) | $W$ (ETH) | gas only | constant 0.0005 ETH | EIP-8483, base-fee lockout | EIP-8483, dynamic-fee lockout | Δ refined (gas only / constant / EIP-8483) |
+| $C_H$ (ETH) | $W$ (ETH) | gas-only | constant 0.0005 ETH | EIP-8483, base-fee lockout | EIP-8483, dynamic-fee lockout | Δ refined (gas-only / constant / EIP-8483) |
 | --- | ---: | --- | --- | --- | --- | --- |
 | 0.002 | 1,000 | 2.35 → 3.68 | 3.28 → 5.30 | 2.62 → 4.14 | 3.90 → 4.03 | 3.68 / 5.30 / 4.14 |
 | 0.002 | 5,000 | 12.0 → 18.4 | 16.6 → 26.5 | 13.3 → 20.7 | 19.5 → 20.6 | 18.4 / 26.5 / 20.7 |
@@ -52,7 +52,7 @@ The near-target cases land within 5% of Glamsterdam's base fee. The low case lan
 
 Two consequences follow:
 
-- **The policy ordering at large budgets narrows.** EIP-8483 is still the longest, but it now leads gas only by 12% at 5,000 ETH and $C_H = 0.02$ ETH (1.70 h against 1.52 h), down from 41%. Under EIP-8483 the base-fee lockout now edges out the dynamic-fee lockout.
+- **The policy ordering at large budgets narrows.** EIP-8483 is still the longest, but it now leads gas-only by 12% at 5,000 ETH and $C_H = 0.02$ ETH (1.70 h against 1.52 h), down from 41%. Under EIP-8483 the base-fee lockout now edges out the dynamic-fee lockout.
 - **The constant fee keeps the longest window at $C_H = 0.002$ ETH.** Its fee uses up a quarter of what honest validators will pay.
 
 **Close calls.** Of the 72 step 3 close-call rows in the 30/90 timeline, 22 change their verdict against a target, and all 22 move from "meets" to "misses":
@@ -107,14 +107,14 @@ The first block is the ramp: about 1,150 registrations at $C_H = 0.02$ ETH. That
 
 The model runs the ceiling burst (attacker packed ahead of all ordinary work) and then lets ordinary demand return. After the burst, ordinary users have already cut back (the price signal jumped), so blocks run at 30–60M and the base fee halves about every 7–8 blocks.
 
-- The price-out adds 11 blocks at 1,000 ETH and 25 blocks at 5,000 ETH (central demand, $C_H = 0.02$ ETH, gas only). That matches the answers agent's estimate.
+- The price-out adds 11 blocks at 1,000 ETH and 25 blocks at 5,000 ETH (central demand, $C_H = 0.02$ ETH, gas-only). That matches the answers agent's estimate.
 - In general it adds 1–123 blocks wherever the burst reaches $B^*$, and nothing at $C_H = 0.2$ ETH and 1,000 ETH, where the burst stays below $B^* = 1{,}390$ gwei.
 - It is in the outputs as `delta_burst_priceout`, folded into `delta_burst_refined`, `delta_blocks_refined` and `setting_attack_refined`.
 - It never makes the burst set a window that a lockout set before. At 1,000 ETH and $C_H = 0.02$ ETH, burst plus price-out is 0.21 h against the refined lockout's 0.28 h.
 
 ## 4.6 Combined: a lockout that ends in a burst
 
-Central demand, $C_H = 0.02$ ETH, gas only. For each burst length $n$, the attacker spends the rest of its budget on ramp and $k$ hold blocks, then fills $n$ whole blocks with junk from the held price (`report/tables/s4_combined.md`, figure `s4_combined.png`):
+Central demand, $C_H = 0.02$ ETH, gas-only. For each burst length $n$, the attacker spends the rest of its budget on ramp and $k$ hold blocks, then fills $n$ whole blocks with junk from the held price (`report/tables/s4_combined.md`, figure `s4_combined.png`):
 
 - Exposure is $k + n$ plus the larger of the backlog clearing and the price-out after the burst.
 - At 2,000 ETH the best split is a one-block burst: 177 blocks against 176 for the plain lockout.
@@ -135,7 +135,7 @@ The lengthening in Sections 4.3–4.4 comes from ordinary gas that survives at $
 
 **Windows** (central demand, Δ refined in hours, $\epsilon$ = 0.1 / 0.2 / 0.3 / 0.5 / 1.0, formula in brackets):
 
-| $C_H$, $W$ | gas only | constant 0.0005 ETH | EIP-8483 |
+| $C_H$, $W$ | gas-only | constant 0.0005 ETH | EIP-8483 |
 | --- | --- | --- | --- |
 | 0.02 ETH, 1,000 ETH | 0.39 / 0.28 / 0.24 / 0.21 / 0.21 (0.18) | 0.39 / 0.30 / 0.27 / 0.22 / 0.22 (0.20) | 0.38 / 0.31 / 0.32 / 0.31 / 0.31 (0.32) |
 | 0.02 ETH, 5,000 ETH | 1.85 / 1.52 / 1.36 / 1.19 / 1.18 (1.14) | 1.98 / 1.63 / 1.46 / 1.27 / 1.27 (1.23) | 2.07 / 1.70 / 1.59 / 1.54 / 1.54 (1.61) |

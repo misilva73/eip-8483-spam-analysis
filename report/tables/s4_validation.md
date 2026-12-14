@@ -2,7 +2,7 @@
 
 | run | ordinary_exec_residual | ordinary_state_residual | rel_exec | rel_state | queue_conserved | spend_conserved |
 | --- | --- | --- | --- | --- | --- | --- |
-| base-fee lockout (central, C_H 0.02, gas only) | 0.0941 | 0.0636 | 1.91e-12 | 1.91e-12 | True | True |
+| base-fee lockout (central, C_H 0.02, gas-only) | 0.0941 | 0.0636 | 1.91e-12 | 1.91e-12 | True | True |
 | dynamic-fee lockout (central, C_H 0.02) | 6.52e-06 | 7.09e-07 | 6.06e-17 | 9.75e-18 | True | True |
 | burst with demand (central, 1000 ETH, τ_A) | 0.0911 | 0.0616 | 1.27e-11 | 1.27e-11 | True | True |
 | burst with demand (central, 1000 ETH, 99th-percentile tip (5.01 gwei)) | -9.54e-07 | -1.91e-06 | 1.3e-16 | 3.84e-16 | True | True |

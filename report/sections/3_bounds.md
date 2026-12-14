@@ -7,7 +7,7 @@ This step computes the delay that each of the three attacks of MODEL.md section 
 A block has two budgets of $G = 200$M gas (execution and state, EIP-8037). After activation, the first registration of a block can pay extra state gas $s_x$, and this differs by bytecode:
 
 - **EIP-8483:** the system call resets the request-count slot every block, so the first registration re-creates it: $s_x = 97{,}920$, or 195,840 if the queue was empty and the tail resets too.
-- **Constant fee (PR #12906) and gas only** (derived from the constant-fee bytecode): there is no count slot, so $s_x = 97{,}920$ only when the queue was empty at the start of the block (tail re-created), and 0 otherwise.
+- **Constant fee (PR #12906) and gas-only** (derived from the constant-fee bytecode): there is no count slot, so $s_x = 97{,}920$ only when the queue was empty at the start of the block (tail re-created), and 0 otherwise.
 
 Before activation nothing resets, so there is no extra. In the attacks below, burst blocks start with a non-empty queue, while lockout blocks start empty. The extra changes no exposure window and moves the burst cost split by under 0.05%. A block of $a$ registrations fits if $a e_R + e_x \le L$ and $a s_R + s_x \le L$: A block of $a$ registrations fits if $a e_R + e_x \le L$ and $a s_R + s_x \le L$:
 
@@ -23,7 +23,7 @@ Reused slots near the deadline mostly hold honest data, and writing junk over it
 
 - EIP-8483: $g_R^H = 160{,}126$. Execution binds, not the floor, because the dynamic fee writes the count slot.
 - Constant fee: $g_R^H = 149{,}896$.
-- Gas only: $g_R^H = 143{,}896$. With no value sent, the 6,000-gas value cost leaves both the intrinsic gas and the floor; this is derived from the constant-fee bytecode.
+- Gas-only: $g_R^H = 143{,}896$. With no value sent, the 6,000-gas value cost leaves both the intrinsic gas and the floor; this is derived from the constant-fee bytecode.
 
 | Case | $e_R$ | $s_R$ | $a(G)$ | $a(T_G)$ | net growth per full block |
 | --- | --- | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ $$\text{shortfall} \equiv \frac{M_R (t_M - t_A)}{(t_A - t_D)\, a(T_G)} < 1.$$
 
 **Result.** It fails in every case, under every policy, because of block space alone. With 2 non-zero words, state gas binds and $a(T_G) = 510$, against 3,072 needed per block for 30 / 90 days (shortfall 6.0) and 1,024 for 30 / 30 days (shortfall 2.01). So $\Delta_{\mathrm{pre}} = 0$ everywhere. The bound gives the attacker the whole target, so the conclusion is robust: real ordinary demand only widens the shortfall.
 
-Money is not what limits this attack. Under gas only, the 221M entries needed at 30 / 30 would cost only about 150 ETH in gas at the central $B_0$; with a 0.0005 ETH fee they would cost about 110,000 ETH ([s3_pre_activation.md](../tables/s3_pre_activation.md)).
+Money is not what limits this attack. Under gas-only, the 221M entries needed at 30 / 30 would cost only about 150 ETH in gas at the central $B_0$; with a 0.0005 ETH fee they would cost about 110,000 ETH ([s3_pre_activation.md](../tables/s3_pre_activation.md)).
 
 **Sensitivity to the junk request's non-zero words.** Each new non-zero word costs 97,920 state gas. Below 2 words the execution budget binds instead, which caps $a(T_G)$ at 766 when batched (667 when direct):
 
@@ -58,7 +58,7 @@ The 30 / 90 timeline is safe at any word count. At 30 / 30 the measured minimum 
 
 ### 3.3 Deadline burst
 
-**Formula (gas only and constant fee).** The attacker fills $n$ consecutive blocks with $a = a(G) = 1{,}533$ reused-slot registrations at tip $\tau_A$. Each block uses $U = a e_R \approx 2T_G$, so the base fee grows by $r = 1 + (U - T_G)/(8T_G) = 1.12487$ per block, and $B_k \approx B_0 r^k$. Block $k$ costs $(a g_R + g_x)(B_k + \tau_A) + aF$. Summing the geometric series gives
+**Formula (gas-only and constant fee).** The attacker fills $n$ consecutive blocks with $a = a(G) = 1{,}533$ reused-slot registrations at tip $\tau_A$. Each block uses $U = a e_R \approx 2T_G$, so the base fee grows by $r = 1 + (U - T_G)/(8T_G) = 1.12487$ per block, and $B_k \approx B_0 r^k$. Block $k$ costs $(a g_R + g_x)(B_k + \tau_A) + aF$. Summing the geometric series gives
 
 $$C_{\mathrm{burst}}(n) \approx a\left[g_R B_0 \frac{r^n - 1}{r - 1} + n\,(g_R \tau_A + F)\right], \qquad n \approx \log_r\!\left(1 + \frac{(r-1)W}{a g_R B_0}\right),$$
 
@@ -102,7 +102,7 @@ $$h_{\mathrm{base}} \le T_G\,(B^* + \tau_A) \approx \frac{T_G}{g_R^H}\,(C_H - F)
 
 and the window is $\Delta_{\mathrm{lock}} = (W - \text{ramp})/h_{\mathrm{base}}$.
 
-Under gas only at $C_H = 0.02$ ETH: $B^* = 139$ gwei, the ramp takes 95 blocks and 235 ETH, and the hold costs at most 13.9 ETH per block (100,000 ETH per day). That gives $\Delta_{\mathrm{lock}} = 55$ blocks at 1,000 ETH and 343 blocks (1.14 h) at 5,000 ETH. Below about 240 ETH the ramp alone is unaffordable, and below about 1,000 ETH the burst is longer than the lockout. At $C_H = 0.2$ ETH the ramp costs 2,270 ETH.
+Under gas-only at $C_H = 0.02$ ETH: $B^* = 139$ gwei, the ramp takes 95 blocks and 235 ETH, and the hold costs at most 13.9 ETH per block (100,000 ETH per day). That gives $\Delta_{\mathrm{lock}} = 55$ blocks at 1,000 ETH and 343 blocks (1.14 h) at 5,000 ETH. Below about 240 ETH the ramp alone is unaffordable, and below about 1,000 ETH the burst is longer than the lockout. At $C_H = 0.2$ ETH the ramp costs 2,270 ETH.
 
 This hold cost is an **upper bound**, so this $\Delta_{\mathrm{lock}}$ is a **floor** on the true base-fee lockout: whatever gas ordinary users still spend at $B^*$ is gas the attacker does not have to buy. As an indication, settled ordinary demand ($m = L\,\mathrm{clamp}((P/P_0)^{-\epsilon})$ with $\epsilon = 0.2$, at $P = B^*$ plus the mean ordinary tip) still uses about 20M of the 100M target at $B^* = 139$ gwei. Across the three $C_H$ values, that lowers the hold cost by 13 to 33% and lengthens the window by 1.15 to 1.5 times. Step 4 refines this with the lagged demand response.
 
@@ -130,7 +130,7 @@ Table: [s3_lockout.md](../tables/s3_lockout.md).
 
 $\Delta(W)$ in hours, central demand, 30 / 90 days. The attack that sets it is marked (b burst, L base-fee lockout, D dynamic-fee lockout):
 
-| $C_H$ (ETH) | $W$ (ETH) | gas only | constant 0.0005 ETH | EIP-8483 |
+| $C_H$ (ETH) | $W$ (ETH) | gas-only | constant 0.0005 ETH | EIP-8483 |
 | --- | --- | --- | --- | --- |
 | 0.002 | 100 / 1,000 / 5,000 | 0.19 / 2.3 / 12.0 (L) | 0.28 / 3.3 / 16.6 (L) | 0.39 / 3.9 / 19.5 (D) |
 | 0.02 | 100 / 1,000 / 5,000 | 0.14 (b) / 0.18 / 1.14 (L) | 0.13 (b) / 0.20 / 1.23 (L) | 0.032 / 0.32 / 1.61 (D) |
@@ -138,15 +138,15 @@ $\Delta(W)$ in hours, central demand, 30 / 90 days. The attack that sets it is m
 
 **Which attack sets the window.**
 
-- **Gas only and constant fee.** The deadline burst sets it at small budgets and at $C_H = 0.2$ ETH (9 to 22 minutes), and the base-fee lockout everywhere else.
+- **Gas-only and constant fee.** The deadline burst sets it at small budgets and at $C_H = 0.2$ ETH (9 to 22 minutes), and the base-fee lockout everywhere else.
 - **EIP-8483.** The burst is under one block, so the dynamic-fee lockout sets the window in almost every case. The exception is $C_H = 0.002$ ETH with high demand, where the base-fee lockout sets it.
 - **Pre-activation backlog.** It never matters.
 
-**The policies trade off by budget.** At large budgets with $C_H \le 0.02$ ETH, EIP-8483 gives the longest window, 40% above gas only at the central case. At small budgets or high $C_H$, it gives by far the shortest, because the dynamic fee kills the burst while the base-fee ramp stays out of reach. Where a lockout sets the window, the floor and high demand cases differ from the central case by less than 6%. The exception is EIP-8483 at $C_H = 0.002$ ETH, where the window ranges from 13 to 20 h, because the hold base fee drives that lockout. Where the burst sets the window, demand shifts it by −37% to +84%, because $B_0$ enters through $\ln B_0$.
+**The policies trade off by budget.** At large budgets with $C_H \le 0.02$ ETH, EIP-8483 gives the longest window, 40% above gas-only at the central case. At small budgets or high $C_H$, it gives by far the shortest, because the dynamic fee kills the burst while the base-fee ramp stays out of reach. Where a lockout sets the window, the floor and high demand cases differ from the central case by less than 6%. The exception is EIP-8483 at $C_H = 0.002$ ETH, where the window ranges from 13 to 20 h, because the hold base fee drives that lockout. Where the burst sets the window, demand shifts it by −37% to +84%, because $B_0$ enters through $\ln B_0$.
 
 **Cost split of the setting attack** (central, 5,000 ETH, $C_H = 0.02$):
 
-- Gas only and constant fee: essentially all base-fee burn (about 5,000 ETH, 0.01 ETH tips, no registration fees).
+- Gas-only and constant fee: essentially all base-fee burn (about 5,000 ETH, 0.01 ETH tips, no registration fees).
 - EIP-8483: 4,632 ETH registration fees, 368 ETH burn (the attacker's own gas at $B_{\mathrm{hold}}$) and 0.007 ETH tips.
 
 Full tables: [s3_exposure.md](../tables/s3_exposure.md), [s3_exposure_all.md](../tables/s3_exposure_all.md).
@@ -175,7 +175,7 @@ The fee selection itself is step 5. Tables: [s3_fee_grid.md](../tables/s3_fee_gr
 A result counts as a close call when it is within a factor of about 2 of a threshold; for the pre-activation backlog we use 2.1. The full list is [s3_close_calls.md](../tables/s3_close_calls.md), with the fee grid in `results/s3_close_calls.csv`. The 1 week target has no close calls.
 
 - **Base-fee lockouts against 1 hour** (these need the demand-response run):
-  - $C_H = 0.02$ ETH at 3,000 to 5,000 ETH, under gas only (ratio 0.66 to 1.14), the constant fee (0.71 to 1.23) and EIP-8483 (0.75 to 1.28).
+  - $C_H = 0.02$ ETH at 3,000 to 5,000 ETH, under gas-only (ratio 0.66 to 1.14), the constant fee (0.71 to 1.23) and EIP-8483 (0.75 to 1.28).
   - $C_H = 0.002$ ETH at 200 to 700 ETH.
 - **Base-fee lockouts against 1 day:** $C_H = 0.002$ ETH at 4,000 to 5,000 ETH, under the constant fee (ratio 0.55 to 0.69) and EIP-8483 (0.56). The settled-demand estimate already moves these up by about 1.5 times, so they are the ones most likely to cross.
 - **Dynamic-fee lockouts:** against 1 hour at $C_H = 0.02$ ETH (1,500 to 5,000 ETH) and $C_H = 0.002$ ETH (150 to 500 ETH); against 1 day at $C_H = 0.002$ ETH (4,000 to 5,000 ETH). The fee arithmetic is exact, but the hold base fee comes from the settled-demand estimate, so step 4 should check $B_{\mathrm{hold}}$.
@@ -185,7 +185,7 @@ A result counts as a close call when it is within a factor of about 2 of a thres
 ### 3.8 Which bounds are ceilings and which are floors
 
 - **Pre-activation feasibility** is a ceiling on the attacker's block space: the attacker gets the whole target, and ordinary demand is ignored. "Infeasible" is therefore robust.
-- **Deadline burst** is a ceiling on delay: whole blocks at the minimum tip, no competing ordinary transactions, reused slots, and batched requests. Burst blocks are treated as starting with a non-empty queue: 97,920 extra state gas per block under EIP-8483, nothing under the constant fee and gas only. In fact the first block may start empty, which would add at most 97,920 gas once. That changes the cost by under $10^{-5}$.
+- **Deadline burst** is a ceiling on delay: whole blocks at the minimum tip, no competing ordinary transactions, reused slots, and batched requests. Burst blocks are treated as starting with a non-empty queue: 97,920 extra state gas per block under EIP-8483, nothing under the constant fee and gas-only. In fact the first block may start empty, which would add at most 97,920 gas once. That changes the cost by under $10^{-5}$.
 - **Base-fee lockout** is a floor on delay. The attacker pays for the full target while holding and for the full ramp blocks, and honest gas uses the direct, unbatched cost, which gives a lower $B^*$ and hence a cheaper lockout. The settled-demand column is indicative only.
 - **Dynamic-fee lockout** uses exact fees. Its gas is priced at the settled base fee its own load forces. If ordinary demand were slower to cut back, the base fee would be higher at first, which helps the lock and costs the attacker more gas.
 - **Exposure window.** $\Delta(W)$ is therefore a floor where a base-fee lockout sets it, near-exact where the dynamic-fee lockout sets it, and a ceiling where the burst sets it. Splitting the budget across attacks is ignored; it gains little, because the lockout grows linearly in $W$ and the burst only logarithmically.

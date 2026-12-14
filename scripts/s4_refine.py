@@ -30,7 +30,7 @@ from s3_bounds import write_table  # noqa: E402
 
 INF = float("inf")
 NAN = float("nan")
-POLICY_LABEL = {"gas_only": "gas only", "constant": "constant 0.0005 ETH", "eip8483": "EIP-8483"}
+POLICY_LABEL = {"gas_only": "gas-only", "constant": "constant 0.0005 ETH", "eip8483": "EIP-8483"}
 NEW_COLUMNS = ["delta_lock_base_model", "delta_lock_dyn_model", "delta_burst_priceout", "delta_burst_refined",
                "delta_blocks_refined", "delta_hours_refined", "setting_attack_refined", "cost_burn_eth_refined",
                "cost_tips_eth_refined", "cost_fees_eth_refined", "close_call", "refined"]
@@ -169,7 +169,7 @@ def refine_table(inp, df, wu, base_runs, dyn_runs, burst_paths, cc_keys, tl_post
             else:
                 iv = BM.invert_spend(dyn_runs[(case, r["C_H"])], W)
                 ld, ld_split = iv["delta"], (iv["burn"], iv["tips"], iv["fees"])
-        # burst price-out (gas only and constant fee; the EIP-8483 burst is at most one block)
+        # burst price-out (gas-only and constant fee; the EIP-8483 burst is at most one block)
         po = 0.0
         n = int(r["burst_blocks"])
         if r["policy"] != "eip8483" and n > 0 and r["lock_base_status"] != "priced_out_without_attack":
@@ -404,7 +404,7 @@ def main(argv=None) -> int:
     bn_cen = (eth_to_wei(inp.C_H_eth["central"]) - g_go * tH) // g_go + 1
     rb = base_lock_run(wu[c0], bn_cen, keep=True)
     pb = path_frame(rb["records"]); pb.to_csv(res / "s4_paths_base_lockout_central_CH0.02_gas_only.csv", index=False)
-    cons = {"base-fee lockout (central, C_H 0.02, gas only)": conservation(rb["model"], rb["model"].backlog0)}
+    cons = {"base-fee lockout (central, C_H 0.02, gas-only)": conservation(rb["model"], rb["model"].backlog0)}
     rd = dyn_lock_run(inp, wu[c0], eth_to_wei(inp.C_H_eth["central"]), g8, keep=True)
     pdn = path_frame(rd["records"]); pdn.to_csv(res / "s4_paths_dyn_lockout_central_CH0.02.csv", index=False)
     cons["dynamic-fee lockout (central, C_H 0.02)"] = conservation(rd["model"], rd["model"].backlog0)
@@ -415,7 +415,7 @@ def main(argv=None) -> int:
     comb_rows, comb_best = combined_case(inp, wu[c0], bn_cen, ex, tl_cen, cons)
     comb = pd.DataFrame(comb_rows)
     comb.to_csv(res / "s4_combined.csv", index=False)
-    write_table(tab / "s4_combined.md", "Combined attack: base-fee lockout ending in a deadline burst (central demand, C_H = 0.02 ETH, gas only); windows in blocks",
+    write_table(tab / "s4_combined.md", "Combined attack: base-fee lockout ending in a deadline burst (central demand, C_H = 0.02 ETH, gas-only); windows in blocks",
                 comb, "For each burst length n the attacker spends the rest of the budget on ramp and hold (k hold blocks), then fills n whole blocks with junk at τ_A from the held state. "
                 "Exposure = k + n + max(backlog clearing, price-out after the burst): honest validators are priced out from the start of the hold to the end of the burst, and after it until the backlog clears or the base fee falls back below B*. "
                 "n = 0 is the plain lockout.", "{:,.4g}")
@@ -430,7 +430,7 @@ def main(argv=None) -> int:
     # ------------------------------------------------------------ sensitivity of the base-fee lockout to the demand response
     sens = sensitivity(inp, wu, ex, tl_cen)
     sens.to_csv(res / "s4_sensitivity.csv", index=False)
-    write_table(tab / "s4_sensitivity.md", "Base-fee lockout window (blocks) under other demand-response settings, gas only, central demand",
+    write_table(tab / "s4_sensitivity.md", "Base-fee lockout window (blocks) under other demand-response settings, gas-only, central demand",
                 sens, "H = price-signal span in blocks (Glamsterdam 200). H = 1 means users respond within a block, which is the static-demand case; κ = 1 drops the stochastic-mix adjustment. "
                 "Upper bound = step 3 formula (no ordinary gas at all).", "{:,.4g}")
 
@@ -727,7 +727,7 @@ def figures(fig, inp, warm, wu_path, cal, s4e, ccr, pb, pdn, rb, rd, comb, x80_p
 
     n = min(len(pb), 2400)
     lockout_fig(pb.iloc[:n], "s4_paths_base_lockout.png",
-                f"Base-fee lockout, central demand, C_H = 0.02 ETH, gas only (B* = {bn_cen/1e9:.0f} gwei)\nordinary users cut back over hours, so the attacker's share of the target grows")
+                f"Base-fee lockout, central demand, C_H = 0.02 ETH, gas-only (B* = {bn_cen/1e9:.0f} gwei)\nordinary users cut back over hours, so the attacker's share of the target grows")
     n = min(len(pdn), 2400)
     lockout_fig(pdn.iloc[:n], "s4_paths_dyn_lockout.png", "Dynamic-fee lockout (EIP-8483), central demand, C_H = 0.02 ETH\none ramp block of about 1,150 registrations, then 512 per block lift the base fee until ordinary users make room")
 
@@ -737,7 +737,7 @@ def figures(fig, inp, warm, wu_path, cal, s4e, ccr, pb, pdn, rb, rd, comb, x80_p
     for W, g in cb.groupby("W (ETH)"):
         ax.plot(g["burst blocks n"], g["exposure (blocks)"], marker="o", label=f"budget {W:,} ETH")
     ax.set_xlabel("burst blocks at the end of the lockout"); ax.set_ylabel("exposure window (blocks)")
-    ax.set_title("Lockout ending in a burst: longer bursts shorten the window\n(central demand, C_H = 0.02 ETH, gas only)")
+    ax.set_title("Lockout ending in a burst: longer bursts shorten the window\n(central demand, C_H = 0.02 ETH, gas-only)")
     ax.legend(); f.tight_layout(); f.savefig(fig / "s4_combined.png", dpi=150); plt.close(f)
 
     # 80% cross-check

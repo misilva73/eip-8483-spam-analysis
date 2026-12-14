@@ -1,6 +1,6 @@
 """Step 7: the one extra figure for the final report, a deadline-burst path in the block model.
 
-Central demand, gas only, 1,000 ETH. The attacker fills each block with batched junk until the
+Central demand, gas-only, 1,000 ETH. The attacker fills each block with batched junk until the
 budget runs out, (a) at the formula's attacker tip tau_A, behind higher-tipping ordinary work, and
 (b) at the 99th-percentile ordinary tip, ahead of 99% of ordinary work. The burst loop is the same
 as s4_refine.formula_checks; afterwards the attacker stops and the model runs on for 150 blocks.
@@ -83,7 +83,7 @@ def main():
     sns.lineplot(data=d, x="block", y="queue delay (blocks)", hue="run", ax=axes[1], palette="colorblind", legend=False)
     axes[1].set_ylabel("queue ahead of a new request\n(blocks of delay)")
     axes[1].set_xlabel("block after the burst starts (the attacker stops when the budget runs out)")
-    fig.suptitle(f"Deadline burst in the block model: {CASE} demand, gas only, {W_ETH:,} ETH", fontsize=10)
+    fig.suptitle(f"Deadline burst in the block model: {CASE} demand, gas-only, {W_ETH:,} ETH", fontsize=10)
     fig.tight_layout()
     out = ROOT / "report" / "figures" / "s7_burst_path.png"
     fig.savefig(out, dpi=150)

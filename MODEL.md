@@ -6,7 +6,7 @@ EIP-8483 lets each validator register a post-quantum (PQ) key through a contract
 
 The model answers three questions:
 
-1. **Gas only.** If registrations pay only gas, how close to the deadline can an attacker with a given budget make registration unsafe, and what attack would they use?
+1. **Gas-only.** If registrations pay only gas, how close to the deadline can an attacker with a given budget make registration unsafe, and what attack would they use?
 2. **Constant versus dynamic fee.** How much does a registration fee change this risk? Would replacing EIP-8483's dynamic post-activation fee with a constant fee make validators safer or less safe, and how would it affect their costs?
 3. **Fee selection.** What is the lowest constant fee that meets a stated security target, and what does it cost honest validators?
 
@@ -14,7 +14,7 @@ It compares three fee policies:
 
 | Policy | Before activation | After activation |
 | --- | --- | --- |
-| Gas only | no registration fee | no registration fee |
+| Gas-only | no registration fee | no registration fee |
 | Constant fee | $F_{\mathrm{const}}$ | $F_{\mathrm{const}}$ |
 | EIP-8483 | $F_{\mathrm{pre}} = 0.0005$ ETH | dynamic fee (Section 3.2) |
 
@@ -85,7 +85,7 @@ After activation, the system call resets the request count every block. So the f
 
 A registration pays a fee in addition to gas. The contract locks this fee, and it is not refunded:
 
-- **Gas only:** $F = 0$.
+- **Gas-only:** $F = 0$.
 - **Constant fee:** $F = F_{\mathrm{const}}$ at all times.
 - **EIP-8483:** $F = F_{\mathrm{pre}}$ before activation. After activation, the contract tracks an *excess* $X_t$, the cumulative number of registrations above a target of $T_R = 512$ per block. The $(k+1)$-th registration in block $t$ pays
 
@@ -147,7 +147,7 @@ $$
 t_A-t_D\;\gtrsim\;2\,(t_M-t_A):
 $$
 
-the period before activation must be at least twice as long as the period from activation to the deadline. This is a limit of block space, not money, so it applies under every fee policy, including gas only. It fails for both tested timelines: the shortfall is 6.0 times for 30 / 90 days and 2.0 times for 30 / 30 days.
+the period before activation must be at least twice as long as the period from activation to the deadline. This is a limit of block space, not money, so it applies under every fee policy, including gas-only. It fails for both tested timelines: the shortfall is 6.0 times for 30 / 90 days and 2.0 times for 30 / 30 days.
 
 **What it costs.** This is needed only if a timeline were close to feasible; none tested is. The attacker spreads its entries evenly over the pre-activation period. Each entry costs $g_R(B_{\mathrm{eq}}+\tau_A)+F$, where $B_{\mathrm{eq}}$ is the base fee at which ordinary activity plus the attacker's traffic exactly fills the gas target. $B_{\mathrm{eq}}$ comes from the ordinary demand curve in Section 5.1. In the low-demand regime, where blocks have spare room, $B_{\mathrm{eq}}$ stays at the floor and entries cost little more than the tip.
 
@@ -182,7 +182,7 @@ A slower burst also raises the base fee no less in total. It rises more gently p
 
 **What limits it: the base fee.** A full block uses twice the target, so the base fee rises by the maximum 12.5% after every burst block. In burst block $k$ it is about $B_0\cdot1.125^k$. Each burst block adds about 0.5 blocks of delay, so each extra block of delay costs about 27% more than the one before. The delay therefore grows only with the logarithm of the budget: ten times the budget buys about 19 more burst blocks, or about 9–10 blocks of delay, roughly 2 minutes.
 
-**What it costs.** Summing over the burst, under gas only or the constant fee:
+**What it costs.** Summing over the burst, under gas-only or the constant fee:
 
 $$
 C_{\mathrm{burst}}\approx a\left[g_R B_0\,\frac{1.125^{\,n}-1}{0.125}+n\,(g_R\tau_A+F)\right].
@@ -239,12 +239,12 @@ These use measured gas, the central Glamsterdam demand case ($B_0 = 0.0021$ gwei
 | Attack | Policy | Exposure window |
 | --- | --- | --- |
 | Pre-activation backlog | any | none: at most 510 entries fit per block, against 3,072 needed (30 / 90) or 1,024 (30 / 30) |
-| Deadline burst | gas only or constant fee | 120 full blocks, 60 blocks of delay (12 minutes) |
+| Deadline burst | gas-only or constant fee | 120 full blocks, 60 blocks of delay (12 minutes) |
 | Deadline burst | EIP-8483 | under half a block |
-| Base-fee lockout | gas only / constant 0.0005 ETH | 1.14 h / 1.23 h (a floor: hold cost at its upper bound) |
+| Base-fee lockout | gas-only / constant 0.0005 ETH | 1.14 h / 1.23 h (a floor: hold cost at its upper bound) |
 | Dynamic-fee lockout | EIP-8483 | 1.61 h |
 
-The lockout is the main attack at large budgets, and $C_H$ determines its size: at $C_H = 0.002$ ETH the lockout windows are 12–20 h. At small budgets, or at $C_H = 0.2$ ETH, the burst sets the window under gas only and the constant fee.
+The lockout is the main attack at large budgets, and $C_H$ determines its size: at $C_H = 0.002$ ETH the lockout windows are 12–20 h. At small budgets, or at $C_H = 0.2$ ETH, the burst sets the window under gas-only and the constant fee.
 
 ### 4.5 The exposure window
 

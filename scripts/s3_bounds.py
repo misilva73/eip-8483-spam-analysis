@@ -25,7 +25,7 @@ from eip8483.constants import BLOCKS_PER_DAY, BLOCKS_PER_HOUR, G, M_R, T_G, T_R,
 from eip8483.inputs import InputError, eth_to_wei, load_inputs, margin_holds  # noqa: E402
 
 PROTECTED_BUDGETS = [500, 1000, 5000]  # budgets shown in the fee-grid figure (must be in budgets_eth)
-POLICY_LABEL = {"gas_only": "gas only", "constant": "constant fee 0.0005 ETH", "eip8483": "EIP-8483"}
+POLICY_LABEL = {"gas_only": "gas-only", "constant": "constant fee 0.0005 ETH", "eip8483": "EIP-8483"}
 ATTACK_LABEL = {"burst": "deadline burst", "lockout_base_fee": "base-fee lockout",
                 "lockout_dynamic_fee": "dynamic-fee lockout", "pre_activation": "pre-activation backlog", "none": "none"}
 
@@ -169,7 +169,7 @@ def main(argv=None) -> int:
     bsel = chk[chk.W_eth.isin(PROTECTED_BUDGETS[:0] + [100, 1000, 5000])]
     bt = bsel[["demand", "policy", "W_eth", "n_iter", "n_closed_1125", "n_closed_reff", "delta_iter", "burn_eth", "tips_eth", "fees_eth"]].copy()
     bt["delta_min"] = bt["delta_iter"] * 12 / 60
-    write_table(tab / "s3_burst.md", "Deadline burst under gas only and the constant fee: whole blocks bought (n), closed form vs integer iteration",
+    write_table(tab / "s3_burst.md", "Deadline burst under gas-only and the constant fee: whole blocks bought (n), closed form vs integer iteration",
                 bt.rename(columns={"n_iter": "n (iteration)", "n_closed_1125": "n (closed form, 1.125)",
                                    "n_closed_reff": "n (closed form, r_eff)", "delta_iter": "Δ burst (blocks)",
                                    "delta_min": "Δ burst (min)"}),

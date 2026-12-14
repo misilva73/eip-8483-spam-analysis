@@ -4,11 +4,11 @@
 
 Answer three policy questions:
 
-1. **Gas only:** If registrations pay only gas, how close to the deadline can an attacker with a given budget make it unsafe to register, and how?
+1. **Gas-only:** If registrations pay only gas, how close to the deadline can an attacker with a given budget make it unsafe to register, and how?
 2. **Constant versus dynamic fee:** How much does a registration fee change that, and does replacing EIP-8483's dynamic post-activation fee with a constant fee make validators safer or less safe, or change what they pay?
 3. **Fee selection:** What is the lowest constant fee that meets a stated security target, and what does it cost honest validators?
 
-Compare three policies: gas only; a constant fee, with 0.0005 ETH as the reference; and EIP-8483, which charges a fixed 0.0005 ETH before activation and a dynamic fee afterward.
+Compare three policies: gas-only; a constant fee, with 0.0005 ETH as the reference; and EIP-8483, which charges a fixed 0.0005 ETH before activation and a dynamic fee afterward.
 
 ## Approach
 
@@ -73,7 +73,7 @@ Status (13 December 2026): all steps are done. See [report/final_report.md](repo
 
 A short report with one section per question. Attacker costs separate base-fee burn, tips and registration fees.
 
-### 1. Gas only
+### 1. Gas-only
 
 - Exposure window against budget, for the tested budgets, with the attack that sets it.
 - Additional deadline misses at each budget, under the uniform and late-arrival profiles.
