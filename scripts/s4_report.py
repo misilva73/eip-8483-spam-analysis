@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import matplotlib
+import matplotlib.patches
 import matplotlib.ticker
 
 matplotlib.use("Agg")
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from eip8483 import arrivals  # noqa: E402
 from eip8483.answers import fee_interval, honest_cost, hours, md_table, misses  # noqa: E402
-from eip8483.constants import G, M_R, T_G  # noqa: E402
+from eip8483.constants import BLOCKS_PER_DAY, G, M_R, T_G  # noqa: E402
 from eip8483.inputs import POLICIES, load_inputs  # noqa: E402
 
 RES, TAB, FIG = ROOT / "results", ROOT / "report" / "tables", ROOT / "report" / "figures"
@@ -81,12 +82,12 @@ def main() -> None:
     for p in POLICIES:
         g = inp.gas[p]
         for case, x in (("honest, before activation", g.honest_new), ("honest, after activation", g.honest_post),
-                        ("junk, new slots", g.attacker_new), ("junk over own records", g.attacker_own),
-                        ("junk over honest records", g.attacker_honest)):
+                        ("spam, new slots", g.attacker_new), ("spam over own records", g.attacker_own),
+                        ("spam over honest records", g.attacker_honest)):
             cap = lambda lim: min(lim // x.e if x.e else 10**9, lim // x.s if x.s else 10**9)  # noqa: E731
             rows.append({"policy": LABEL[p], "request": case, "gas paid": x.g, "execution gas": x.e, "state gas": x.s,
-                         "per block at target": cap(T_G) if "junk" in case else np.nan,
-                         "per full block": cap(G) if "junk" in case else np.nan})
+                         "per block at target": cap(T_G) if "spam" in case else np.nan,
+                         "per full block": cap(G) if "spam" in case else np.nan})
     write("gas.md", md_table(pd.DataFrame(rows), "{:,.0f}"))
 
     # exposure windows of the three policies
@@ -101,6 +102,7 @@ def main() -> None:
     write("windows_by_CH.md", md_table(t, "{:,.2g}"))
     a = c[(c.demand == inp.demand_central)][["policy", "W_eth", "hours", "attack", "B_h_gwei"]].copy()
     a["policy"] = a.policy.map(LABEL)
+    a["attack"] = a.attack.str.replace("junk", "spam")  # report wording; the model keeps its own labels
     write("attacks.md", md_table(a.rename(columns={"W_eth": "budget (ETH)", "B_h_gwei": "held base fee (gwei)"}), "{:,.3g}"))
 
     # extra deadline misses
@@ -156,8 +158,8 @@ def main() -> None:
     write("elasticity.md", md_table(t, "{:,.2g}"))
     pre = pd.read_csv(RES / "s3_pre_activation.csv")
     pre["policy"] = pre.policy.map(LABEL)
-    write("pre_activation.md", md_table(pre.rename(columns={"per_block_max": "junk per block under the state target",
-                                                            "per_block_needed": "junk per block needed", "delta_blocks": "window (blocks)"})))
+    write("pre_activation.md", md_table(pre.rename(columns={"per_block_max": "spam per block under the state target",
+                                                            "per_block_needed": "spam per block needed", "delta_blocks": "window (blocks)"})))
 
     # figures
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), sharey=True)
@@ -183,7 +185,7 @@ def main() -> None:
         axes[0].plot(e.t, e.B_gwei, color=COLOR[p], lw=2, label=f"{LABEL[p]}: {e.attack.iloc[0]}")
         axes[1].plot(e.t, hours(e.queue / M_R * 1.0), color=COLOR[p], lw=2)
     axes[0].set(xscale="symlog", yscale="log", xlabel="block since attack start", ylabel="base fee (gwei)")
-    axes[1].set(xscale="symlog", xlabel="block since attack start", ylabel="junk queue (hours to drain)")
+    axes[1].set(xscale="symlog", xlabel="block since attack start", ylabel="spam queue (hours to drain)")
     axes[0].legend(frameon=False, fontsize=9)
     for ax in axes:
         style(ax)
@@ -256,7 +258,85 @@ def main() -> None:
     fig.tight_layout()
     log_labels(fig)
     fig.savefig(FIG / "fee_tradeoff.png", dpi=150)
+    exposure_window_diagram(tl_c)
+    attack_map(ref, inp)
     print(f"wrote tables to {TAB} and figures to {FIG}")
+
+
+ATTACK = {"burst": ("B", "burst", "#f2a600"), "rebuild": ("R", "rebuild", "#6a4ce2"),
+          "lockout": ("L", "lockout", "#ee7fac"), "lockout + junk": ("LS", "lockout with spam", "#008a17")}  # slots 4-7
+
+
+def attack_kind(name: str) -> str:
+    """Collapse the model's attack labels to the four kinds in the report: drop where the spam is written, merge fee lockouts."""
+    base = name.split(" (")[0]
+    return "lockout" if base == "dynamic-fee lockout" else base
+
+
+def attack_map(ref: pd.DataFrame, inp) -> None:
+    """Which attack sets the window, per policy (panel), spending limit and demand (rows) and budget (columns)."""
+    budgets = sorted(ref.W_eth.unique())
+    rows = [(C, d) for C in inp.C_H_eth for d in ("low", "central", "high")]
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.6), sharey=True)
+    for ax, p in zip(axes, POLICIES):
+        r = ref[ref.policy == p]
+        for i, (C, d) in enumerate(rows):
+            y = i + (i // 3) * 0.5  # gap between spending-limit groups
+            for j, W in enumerate(budgets):
+                kind = attack_kind(r[(r.C_H == C) & (r.demand == d) & (r.W_eth == W)].attack.iloc[0])
+                code, _, col = ATTACK[kind]
+                ax.add_patch(matplotlib.patches.Rectangle((j + 0.04, y + 0.06), 0.92, 0.88, color=col, lw=0))
+                ax.text(j + 0.5, y + 0.5, code, ha="center", va="center", fontsize=7,
+                        color="#ffffff" if kind in ("rebuild", "lockout + junk") else "#191919")
+        ax.set(xlim=(0, len(budgets)), ylim=(len(rows) + 1.0, 0), title=LABEL[p])
+        ax.set_xticks(np.arange(len(budgets)) + 0.5, [f"{W:,.0f}" for W in budgets], rotation=90, fontsize=8)
+        ax.set_xlabel("attacker budget (ETH)")
+        for s_ in ax.spines.values():
+            s_.set_visible(False)
+        ax.tick_params(length=0, colors="#666666")
+    ys = [i + (i // 3) * 0.5 + 0.5 for i in range(len(rows))]
+    axes[0].set_yticks(ys, [f"{d} demand" for _, d in rows], fontsize=8)
+    for g, C in enumerate(inp.C_H_eth):
+        axes[0].text(-3.6, g * 3.5 + 1.5, f"C_H = {inp.C_H_eth[C]:g} ETH", ha="right", va="center", fontsize=9, color="#191919")
+    handles = [matplotlib.patches.Patch(color=col, label=f"{code}  {lab}") for code, lab, col in ATTACK.values()]
+    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False, fontsize=9)
+    fig.tight_layout(rect=(0.06, 0, 1, 0.93))
+    fig.savefig(FIG / "attack_map.png", dpi=150)
+
+
+def exposure_window_diagram(tl) -> None:
+    """Schematic (not to scale) of the registration timeline and the exposure window before the deadline."""
+    ok, miss, grey, dark = "#00b894", "#f47230", "#666666", "#191919"
+    x_A, x_M, x_W = 3.0, 10.0, 8.0  # activation, deadline, start of the window
+    fig, ax = plt.subplots(figsize=(11, 3.2))
+    ax.axvspan(x_W, x_M, ymin=0.12, ymax=0.86, color=COLOR["constant"], alpha=0.12, lw=0)
+    ax.annotate("", xy=(x_W, 2.05), xytext=(x_M, 2.05), arrowprops=dict(arrowstyle="<->", color=COLOR["constant"], lw=1.2))
+    ax.text((x_W + x_M) / 2, 2.2, r"exposure window $\Delta(W)$", ha="center", color=COLOR["constant"], fontsize=10)
+
+    ax.plot([0, x_M + 1.2], [0, 0], color="#999999", lw=1.5)
+    for x, name in ((0, "deployment"), (x_A, "activation"), (x_M, "deadline")):
+        ax.plot([x, x], [-0.08, 0.08], color=dark, lw=1.5)
+        ax.text(x, -0.35, name, ha="center", va="top", fontsize=10, fontweight="bold", color=dark)
+    ax.plot([x_M, x_M], [0, 2.0], color=dark, lw=1, ls="--")
+    days_A, days_M = round(tl.t_A / BLOCKS_PER_DAY), round((tl.t_M - tl.t_A) / BLOCKS_PER_DAY)
+    ax.text(x_A / 2, 0.15, f"{days_A} days: requests wait in the queue", ha="center", fontsize=9, color=grey)
+    ax.text((x_A + x_W) / 2, 0.15, f"{days_M} days: up to {M_R:,} requests processed per block", ha="center", fontsize=9, color=grey)
+
+    ax.plot(5.0, 0.85, "o", color=ok, ms=8)
+    ax.annotate("", xy=(5.7, 0.85), xytext=(5.0, 0.85), arrowprops=dict(arrowstyle="-|>", color=ok, lw=2))
+    ax.text(5.85, 0.85, "✓", color=ok, fontsize=13, va="center", fontweight="bold")
+    ax.text(4.85, 0.85, "A registers before the window:\nprocessed in time, even under attack", ha="right", va="center", fontsize=9, color=dark)
+
+    ax.plot(8.6, 1.5, "o", color=miss, ms=8)
+    ax.annotate("", xy=(10.75, 1.5), xytext=(8.6, 1.5), arrowprops=dict(arrowstyle="-|>", color=miss, lw=2))
+    ax.text(10.9, 1.5, "✗", color=miss, fontsize=13, va="center", fontweight="bold")
+    ax.text(8.45, 1.5, "B registers inside the window:\nthe attack can push it past the deadline", ha="right", va="center", fontsize=9, color=dark)
+    ax.text(8.45, 1.12, "delay: spam ahead in the queue, or priced out by the base fee", ha="right", va="center", fontsize=8, color=grey)
+
+    ax.set(xlim=(-0.6, x_M + 1.6), ylim=(-0.75, 2.4))
+    ax.axis("off")
+    fig.tight_layout()
+    fig.savefig(FIG / "exposure_window.png", dpi=150)
 
 
 if __name__ == "__main__":

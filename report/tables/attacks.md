@@ -28,11 +28,11 @@
 | constant fee (EIP) | 150 | 0.294 | burst (own) | 1.91 |
 | constant fee (EIP) | 200 | 0.386 | burst (own) | 10 |
 | constant fee (EIP) | 300 | 0.504 | burst (own) | 50.2 |
-| constant fee (EIP) | 500 | 0.655 | lockout + junk (own) | 77.2 |
-| constant fee (EIP) | 700 | 0.81 | lockout + junk (own) | 76.5 |
-| constant fee (EIP) | 1,000 | 1.05 | lockout + junk (own) | 75.3 |
-| constant fee (EIP) | 1,500 | 1.43 | lockout + junk (own) | 75.3 |
-| constant fee (EIP) | 2,000 | 1.82 | lockout + junk (own) | 75.3 |
-| constant fee (EIP) | 3,000 | 2.6 | lockout + junk (own) | 75.3 |
-| constant fee (EIP) | 4,000 | 3.38 | lockout + junk (own) | 75.3 |
-| constant fee (EIP) | 5,000 | 4.16 | lockout + junk (own) | 75.3 |
+| constant fee (EIP) | 500 | 0.655 | lockout + spam (own) | 77.2 |
+| constant fee (EIP) | 700 | 0.81 | lockout + spam (own) | 76.5 |
+| constant fee (EIP) | 1,000 | 1.05 | lockout + spam (own) | 75.3 |
+| constant fee (EIP) | 1,500 | 1.43 | lockout + spam (own) | 75.3 |
+| constant fee (EIP) | 2,000 | 1.82 | lockout + spam (own) | 75.3 |
+| constant fee (EIP) | 3,000 | 2.6 | lockout + spam (own) | 75.3 |
+| constant fee (EIP) | 4,000 | 3.38 | lockout + spam (own) | 75.3 |
+| constant fee (EIP) | 5,000 | 4.16 | lockout + spam (own) | 75.3 |
