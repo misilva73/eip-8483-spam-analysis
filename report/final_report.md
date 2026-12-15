@@ -1,96 +1,137 @@
-# Should EIP-8483 charge a fee to deter registration spam?
+# How much can spam delay EIP-8483 registrations?
 
-*Final report · 13 December 2026*
+*Final report · 15 December 2026*
 
-EIP-8483 lets Ethereum validators register post-quantum keys ahead of a migration fork. Registrations wait in a first-in, first-out queue. After activation, the network processes up to 1,024 per block. Junk requests can delay a genuine registration, and high prices can keep a validator from submitting one at all. Missing the deadline could mean ejection, although the ejection rule is still undecided.
+EIP-8483 lets Ethereum validators register post-quantum keys ahead of a migration fork. Registrations wait in a first-in, first-out queue. The contract cannot tell junk from a real registration, so an attacker can make honest validators wait behind junk, or raise the cost of registering until they give up.
 
-**We recommend charging only gas if the modelled delays are acceptable.** In the central scenario, a validator willing to spend up to 0.02 ETH needs about 1 hour 31 minutes of lead time against an attacker with 5,000 ETH. That rises to 1 hour 38 minutes with a constant registration fee of 0.0005 ETH and 1 hour 42 minutes under EIP-8483, which charges 0.0005 ETH before activation and a dynamic fee afterwards. All three policies miss a one-hour target.
+The analysis tracks three points in time:
 
-The choice matters more when validators will spend only 0.002 ETH. Against the same attacker, gas-only and EIP-8483 stay within a one-day target, at 18.4 and 20.7 hours respectively. The constant fee pushes the delay to **26.5 hours**. It uses up a quarter of a validator’s spending limit before gas is counted. A smaller rise in the network base fee can then put registration out of reach.
+- **Deployment.** The registration contract goes live and starts accepting registrations. Nothing leaves the queue yet.
+- **Activation.** The EIP activates, and the network starts taking up to 1,024 registrations per block off the front of the queue.
+- **Deadline.** The migration fork. Validators that have not registered by then could be ejected, although the ejection rule is still undecided.
+
+We assume activation comes 30 days after deployment and the deadline 90 days after activation, and also test a shorter 30-day gap between activation and the deadline.
+
+The EIP charges a constant **0.0005 ETH** per registration, before and after activation ([EIPs `b65a019`](https://github.com/ethereum/EIPs/blob/b65a019600003b4dd7e8a4b39bc7961f7edecd95/EIPS/eip-8483.md)). We compare it with charging only gas and with the dynamic post-activation fee of the earlier revision.
+
+**The constant fee shortens the lead time validators need, from about a day to about an hour.** Without it, validators would need to register earlier to stay safe. In the central scenario, a validator willing to spend up to 0.02 ETH needs about **1 hour** of lead time against a 1,000 ETH attacker and **4.2 hours** against 5,000 ETH. Under gas-only, the same validator would need **28 hours** and **50 hours**. The difference comes from an attack that the contract makes cheap, in which the attacker rebuilds the queue slowly, block after block, by writing junk over old queue records. Charging a fee on every junk record makes this attack expensive.
 
 ## How much lead time does a validator need?
 
-The **exposure window** is the longest registration delay in the model. For example, if the window is two hours and the deadline is noon, a validator that starts trying to register before 10 a.m. has enough time for its request to clear. After 10 a.m., an attack could push it past the deadline.
+The **exposure window** is the longest registration delay an attacker with a given budget can cause. If the window is two hours and the deadline is noon, a validator that starts registering before 10 a.m. is safe.
 
-The table gives approximate lead times for three attacker budgets, assuming central network demand, 30 days before activation and 90 days from activation to the deadline. [Exposure results](tables/s5_q1q2_window.md)
+The table below shows the exposure windows in hours for a validator spending limit of 0.02 ETH. [All demand cases](tables/windows.md) · [Other spending limits](tables/windows_by_CH.md)
 
-| Validator spending limit | Registration policy | 100 ETH attacker | 1,000 ETH attacker | 5,000 ETH attacker |
-| --- | --- | ---: | ---: | ---: |
-| 0.002 ETH | Gas-only | 21 min | 3 h 41 min | 18 h 25 min |
-|  | Constant 0.0005 ETH | 31 min | 5 h 18 min | 26 h 30 min |
-|  | EIP-8483 | 24 min | 4 h 9 min | 20 h 44 min |
-| 0.02 ETH | Gas-only | 9 min | 17 min | 1 h 31 min |
-|  | Constant 0.0005 ETH | 8 min | 18 min | 1 h 38 min |
-|  | EIP-8483 | 2 min | 19 min | 1 h 42 min |
-| 0.2 ETH | Gas-only | 9 min | 11 min | 13 min |
-|  | Constant 0.0005 ETH | 8 min | 11 min | 13 min |
-|  | EIP-8483 | 11 s | 2 min | 9 min |
+| Network demand | Policy | 100 ETH | 500 ETH | 1,000 ETH | 5,000 ETH |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Central | Constant fee (EIP) | 0.19 | 0.65 | 1.0 | 4.2 |
+| | Gas only | 4.0 | 19 | 28 | 50 |
+| | Dynamic fee | 0.04 | 0.40 | 0.82 | 4.2 |
+| Low (base fee at its floor) | Constant fee (EIP) | 0.24 | 1.1 | 1.7 | 6.0 |
+| | Gas only | 51 | 77 | 81 | 93 |
+| | Dynamic fee | 0.03 | 0.34 | 0.72 | 3.7 |
+| High | Constant fee (EIP) | 0.15 | 0.46 | 0.86 | 4.1 |
+| | Gas only | 0.35 | 0.73 | 1.2 | 5.9 |
+| | Dynamic fee | 0.08 | 0.57 | 1.1 | 5.6 |
 
-The dynamic fee earns its clearest advantage when the alternative is a last-minute burst of junk. With a 100 ETH attacker and a validator spending limit of 0.02 ETH, EIP-8483 cuts the delay from about nine minutes under gas-only to two minutes. Both meet the shortest target tested. Across the scenarios we tested, whenever either fee policy met a one-hour, one-day or one-week target, gas-only met it too. [Policy comparisons](sections/5_answers.md)
+![Exposure window by attacker budget for each policy, one panel per validator spending limit](figures/delta_vs_budget.png)
 
-![Exposure window by attacker budget, grouped by validator spending limit](figures/s5_delta_vs_budget.png)
+*Lines are central demand; shaded bands span the low and high demand cases. Dashed lines mark one hour, one day and one week.*
 
-*Each panel fixes the validator’s spending limit. Follow a policy’s line from left to right to see how much more delay a larger budget buys. The dotted lines mark one hour, one day and one week.*
+Under the constant fee, a one-day target holds in every demand case and budget up to 5,000 ETH when validators will pay 0.02 or 0.2 ETH. With a 0.002 ETH spending limit, it holds up to about 1,000 ETH and fails beyond: 9.8 hours at 1,000 ETH and 49 hours at 5,000 ETH in the central case.
+
+**How many validators would miss the deadline?** An attacker gets the most out of an attack by timing it to end at the deadline. Then every validator that starts registering within the last exposure window misses the deadline. Validators that start earlier have time to wait the attack out.
+
+The count therefore depends on how many validators register near the deadline. Suppose half of the million validators register before activation and the other half spread evenly over the 90 days after it. That is about 0.8 registrations per block. In this case:
+
+- **Constant fee:** a 1,000 ETH attacker's one-hour window catches about **240 validators**.
+- **Gas-only:** the 28-hour window catches about **6,600**.
+- **Late rush:** if 10% of validators instead register in the final day, the constant fee's one-hour window catches about **4,400**, and gas-only's 28-hour window about **106,000**.
+
+[Misses](tables/misses.md)
 
 ## What sets the delay?
 
-**Before activation, block space limits the backlog.** Even with 30 days to build a queue, the available capacity is only one-sixth of what would be needed to keep that queue from clearing over the following 90 days. With only 30 days to clear it, capacity still falls short by a factor of two. This holds under all three policies. [Capacity estimates](tables/s3_capacity.md) · [Backlog calculation](sections/3_bounds.md)
+All the attacks we consider follow the same pattern. The attacker first fills blocks to push the base fee up (the **ramp**). It then keeps the base fee at a chosen level by topping each block up with its own gas (the **hold**). The filler can be junk registrations. Depending on when the attacker stops and which level it holds, this gives three attacks:
 
-**Near the deadline, a burst can briefly overwhelm the queue.** Under gas-only, the burst sets the delay for small budgets in the central scenario and throughout the tested budget range when validators will pay 0.2 ETH. EIP-8483 caps the burst at one block. Across all scenarios tested, even the longest delay attributable to a burst is under 33 minutes. [Burst results](sections/5_answers.md)
+- **Burst.** The attacker stops during the ramp: full blocks of junk outpace the drain while the base fee climbs 12.5% per block. It sets the constant-fee window below about 300 ETH.
+- **Lockout.** The attacker holds the base fee above the level at which registering costs more than validators will pay. Under the constant fee the attacker also fills the held blocks with junk, so a queue builds behind the lockout. This sets the window from about 500 ETH up.
+- **Rebuild.** The attacker holds a modest base fee and uses junk as the filler, so the queue grows slowly for hours or days. This is gas-only's worst attack.
 
-**The longest delays come from pricing validators out.** A base-fee lockout lasts as long as registration costs more than validators will pay. This can happen under every policy because every registration uses gas. EIP-8483 also allows a lockout through the registration fee itself. Capping a burst therefore does little for a validator who still cannot afford to submit a request.
+![Base fee and junk queue for the best attack with 1,000 ETH under each policy](figures/attack_paths.png)
 
-The table compares the two lockouts in the central case at a 0.02 ETH spending limit and a 5,000 ETH attacker budget. The formulas estimate the cost to start and sustain each lockout. The block model estimates its duration while ordinary users adjust their gas use as prices rise. [Attack costs and windows](tables/s5_attack_fee_effect.md)
+*Best attack with 1,000 ETH, central demand, 0.02 ETH spending limit. The fee policies ramp to about 54–75 gwei and lock validators out for under an hour. Gas-only holds 0.6 gwei for about five days while its queue grows to 28 hours.*
 
-| Source of lockout | Policy | Setup cost, formula (ETH) | Cost per block, formula (ETH) | Window, block model (hours) |
-| --- | --- | ---: | ---: | ---: |
-| Network base fee | Gas-only | 235 | 13.9 | 1.52 |
-| Network base fee | Constant 0.0005 ETH | 214 | 13.0 | 1.63 |
-| Network base fee | EIP-8483 | 210 | 12.5 | 1.70 |
-| Registration fee | EIP-8483 | 0.31 | 10.4 | 1.62 |
+**How the rebuild works.** The rebuild relies on three details of the registration contract ([gas measurements](tables/gas.md)):
 
-Under EIP-8483, a registration-fee lockout costs much less to start. At a large budget, the recurring cost matters more. Ordinary users continue buying some block space while the network base fee is high. EIP-8483 also uses more gas per registration, so a smaller rise in the base fee can price validators out. At this budget, the resulting base-fee lockout lasts about five minutes longer than the registration-fee lockout. [Block-model results](sections/4_refinement.md)
+1. **Queue slots are reused.** Records are not cleared after they are dequeued, and when the queue empties its pointers reset to zero. A later request overwrites an old record instead of creating new storage, so it pays no state gas.
+2. **Rewriting an identical record is almost free.** If a request is identical to the record already stored in its slot, the storage writes change nothing and cost almost no gas.
+3. **One request can be replayed.** A relay contract stores one request and calls the registration contract with it repeatedly, up to 396 times per transaction. The calldata floor is then paid once per transaction instead of once per request.
 
-## What would validators pay?
+The attacker combines them in three phases:
 
-Gas-only has the simplest contract and the lowest cost for validators. Under central demand, the estimated total for one million registrations is about 10 ETH if half register before activation. EIP-8483’s total depends strongly on *when* validators register. Its fee drops to 1 wei after activation when the queue is empty. The constant-fee proposal charges for every registration. [Constant-fee proposal](https://github.com/ethereum/EIPs/pull/12906) · [Validator cost calculations](tables/s5_honest_cost.md)
+- **Prepare, before activation.** Right after deployment, the attacker sends millions of copies of one junk request. They fill the low queue positions with identical records. This is the costly phase: each copy creates new storage and, under the constant fee, pays the fee.
+- **Wait, after activation.** The network drains these records over a few days and discards them as invalid, but they stay in storage. Near the deadline, honest validators register less than once per block on average, so the queue empties almost every block and new requests start again at position 0.
+- **Rebuild, near the deadline.** The attacker replays the same junk request many times per block. The requests fill the queue from position 0 upward, over the attacker's own identical records, so they cost almost nothing to store. The attacker does not need to hit exact positions, because every position in the prepared range holds the same record. Honest requests that land in that range are few (about 1%) and only make the attacker's writes slightly dearer.
 
-| Total paid by one million validators, including gas, without an attack | Half register before activation | 20% register before activation (late rush) |
-| --- | ---: | ---: |
-| Gas-only | 9.9 ETH | 6.2 ETH |
-| Constant 0.0005 ETH | 510 ETH | 506 ETH |
-| EIP-8483 | 260 ETH | 107 ETH |
+Each junk request in the rebuild costs **42k gas** under the constant fee (33k under gas-only), compared with 92k over an honest validator's old record. Honest validators never get this saving, because their requests always differ from the record they overwrite. At the 100M gas target, a block holds about 2,370 of these junk requests, more than twice the 1,024 drained per block. The attacker can therefore grow the queue while blocks stay at the target, without raising the base fee.
 
-During a lockout the price sits just above the assumed spending limit. At a 0.02 ETH limit, nearly the entire price goes to gas in a base-fee lockout. In a dynamic-fee lockout, most goes to the registration fee. Validators who stick to their spending limit must wait in either case. [Validator costs during an attack](tables/s5_honest_cost_attack.md)
+Under gas-only the rebuild is limited only by how many records fit under the state target before activation, about 40 million. Under the constant fee, every reused record pays the fee twice, once when it is first written and once when it is reused. That is about 1 ETH for each block of queue growth, which makes the rebuild expensive. Under the dynamic fee, more than 512 requests in a block multiply the fee by $e^{1/17}$ each, so the rebuild cannot run at all.
 
-## Should there be a constant registration fee?
+**Before activation, block space rules out a backlog.** A backlog that survives to the deadline needs 3,072 junk entries per block for 30 days, but only about 184 fit under the state target next to ordinary demand. This is short by a factor of 17, under every policy. [Feasibility](tables/pre_activation.md)
 
-**For the deadline targets we tested, set the constant fee to zero.** Zero met the target in 576 of 648 scenarios. In the remaining 72, every tested fee missed. A positive fee can shorten a last-minute burst, but even with a zero fee every modelled burst fits within the shortest target of one hour. [Results for all budgets and targets](tables/s5_q3_all_budgets.md)
+## Constant versus dynamic fee
 
-A positive fee can also turn a pass into a miss. Under central demand, with a 5,000 ETH attacker and validators willing to spend 0.002 ETH, the constant-fee contract gives a **19.3-hour** window with its fee set to zero. Raising the fee to 0.0005 ETH pushes the window to **26.5 hours**, beyond the one-day target. The fee leaves validators less to spend on gas, so the attacker can price them out for longer. [Fee comparison](tables/s5_q3_fee.md)
+The dynamic fee blocks the rebuild, and its burst lasts a single block. However, it is more exposed to the lockout. Its honest registrations use more gas (369k against 259k after activation), because they also re-create a per-block counter slot. So a lower base fee prices validators out: 54 gwei rather than 75 gwei at a 0.02 ETH spending limit. As a result, the two policies give similar windows:
 
-Removing the fee logic altogether saves a little more gas than setting the fee to zero. That is why the gas-only implementation gives an estimated **18.4-hour** window in the same scenario. [Gas estimates](tables/s3_capacity.md)
+- At 0.02 ETH, the dynamic fee is shorter for small budgets (2 against 11 minutes at 100 ETH) and equal at 5,000 ETH (4.2 hours).
+- At 0.2 ETH, the dynamic fee is far shorter (19 minutes against 3.8 hours at 5,000 ETH). The lockout needs about 540 gwei, and the constant fee still allows the junk queue.
+- At 0.002 ETH, both lock validators out cheaply, and the dynamic fee is slightly worse (53 against 49 hours at 5,000 ETH).
+
+![Exposure window under the constant and dynamic fees for each validator spending limit, at 1,000 and 5,000 ETH](figures/constant_vs_dynamic.png)
+
+*Central demand. The dashed line marks one day. The two fees give similar windows unless validators will pay 0.2 ETH, where only the dynamic fee rules out the junk queue.*
+
+The dynamic fee costs validators less: about 260 ETH for a million registrations, against 510 ETH, because the fee falls to 1 wei after activation. Gas-only would cost about 13 ETH. [Honest costs](tables/honest_cost.md)
+
+## Is 0.0005 ETH the right constant fee?
+
+Raising the fee has two opposite effects. Every junk record pays the fee, so a higher fee makes junk-based attacks (the burst and the rebuild) more expensive. But honest validators pay the fee too. The more of their spending limit goes to the fee, the less is left for gas, so a smaller rise in the base fee is enough to price them out. This makes the lockout cheaper. At low fees the first effect dominates and the window shrinks as the fee rises; at high fees the second effect takes over and the window grows again. [Fee scan](tables/fee_best.md) · [Fees meeting each target](tables/fee_choice.md)
+
+![Exposure window against the constant fee for two budgets, one panel per spending limit](figures/delta_vs_fee.png)
+
+- **At a 0.02 ETH spending limit, 0.0005 ETH is a reasonable choice.** Any fee from 0.00001 to 0.015 ETH meets a one-day target at 5,000 ETH, while a zero fee does not. The shortest window comes at 0.0015–0.002 ETH: 3.0 hours against 4.2 hours at 0.0005 ETH (5,000 ETH, central demand). That would cost honest validators three to four times as much in fees. No fee meets a one-hour target against 5,000 ETH.
+- **If validators will pay only 0.002 ETH, no fee meets a one-day target against 5,000 ETH.** The lockout dominates, and smaller fees help a little (37 hours at 0.00007 ETH against 49 hours).
+- **If validators will pay 0.2 ETH, larger fees help.** The window falls to 15 minutes at 0.02 ETH, because the junk queue then costs far more and the lockout is still expensive.
+
+Honest validators pay for this protection. Without an attack, a million registrations cost about 13 ETH in gas alone. Each 0.0001 ETH of fee adds about 100 ETH, so the EIP's 0.0005 ETH brings the total to about 510 ETH, and a fee of 0.0015–0.002 ETH to 1,500–2,000 ETH. The figure below plots each fee's window against this total cost. [Honest costs](tables/honest_cost.md)
+
+![Exposure window against the total paid by honest validators, one point per constant fee](figures/fee_tradeoff.png)
+
+*Central demand. Each point is one constant fee; the leftmost point is a zero fee and the circles mark the EIP's 0.0005 ETH. Moving right, validators pay more. For a 0.02 ETH spending limit, the window stops shrinking at about 1,500–2,000 ETH of total cost; paying more makes it longer again.*
 
 ## Which assumptions matter most?
 
-**Validator willingness to pay is the largest uncertainty.** The model gives every validator the same spending limit and holds it fixed through the deadline. The central value of 0.02 ETH reflects an estimated ejection and re-entry cost of 0.013–0.059 ETH for a 32 ETH validator. The eventual ejection rule and the value validators place on avoiding it could change that limit. In a lockout, the window scales roughly inversely with willingness to pay. [Validator assumptions](sections/2_scenarios.md)
+**Validator willingness to pay.** It determines how long every lockout lasts. The central 0.02 ETH reflects an estimated ejection and re-entry cost of 0.013–0.06 ETH for a 32 ETH validator. The model gives every validator the same limit and holds it fixed, although it should rise as the deadline nears. [Scenario inputs](../inputs/scenarios.json)
 
-**Network demand can change whether a policy meets a target.** With a 5,000 ETH attacker and a 0.002 ETH validator limit, the gas-only window ranges from 15.6 hours in low demand to 28.6 hours in high demand. The one-day result in the opening therefore depends on demand. At a 0.02 ETH spending limit, the corresponding range is much narrower, 1.37 to 1.90 hours. [Demand and timeline results](tables/s5_q1q2_sensitivity.md)
+**Network demand.** At low demand the base fee sits at its floor and block space is nearly free. This makes gas-only far worse (51 hours at 100 ETH) but changes the constant fee little. Demand elasticity from 0.1 to 1.0 moves the central constant-fee window at 5,000 ETH from 4.2 to 6.7 hours, and gas-only's from 48 to 75 hours. [Elasticity](tables/elasticity.md)
 
-**How strongly demand responds to price matters too.** We use the Glamsterdam fee-market simulation at a 200 million gas limit, with central demand elasticity of 0.2. Lockout prices extend far beyond the range used to calibrate ordinary demand. Varying elasticity from 0.1 to 1.0 moves the central gas-only result from 1.85 to 1.18 hours at a 0.02 ETH spending limit and a 5,000 ETH attacker budget. At the lower spending limit of 0.002 ETH, the constant fee of 0.0005 ETH misses the one-day target at elasticities of 0.1 and 0.2 and meets it from 0.3 upwards in the sweep. [Glamsterdam fee-market study](https://ethresear.ch/t/from-60m-to-200m-simulating-glamsterdam-s-fee-market/25957) · [Elasticity results](tables/s4_elasticity.md)
+**Pre-spam capacity.** We cap pre-activation junk at the room left under the 100M state-gas target after ordinary users' state gas. In the central case that is about 184 records per block, or 40 million over the 30 days before activation, so the base fee does not rise. The attacker only pre-spams as many records as its attack will reuse, so the cap binds only for long rebuilds. An attacker willing to raise the base fee before activation could pre-spam more. This mainly matters for gas-only, whose windows are already long.
 
 ## Model checks and scope
 
-We compared closed-form calculations with a deterministic block model across 12 attacker budgets from 100 to 5,000 ETH. With ordinary demand switched off, the model reproduces the formula checks. With demand responding to prices, base-fee lockouts last 1.2–4.8 times as long as the formula predicts. Of 72 cases flagged as close to a target, 22 moved from meeting it to missing it. The model also matches the pinned contract’s dynamic-fee calculation and accounts for queue entries and attacker spending exactly. [Validation](sections/6_validation.md) · [Changes from the intermediate analysis](sections/4_refinement.md)
+- **Gas.** Measured on the pinned bytecode in the execution-specs EVM under Glamsterdam rules. It agrees with the EIP's [adversarial analysis](https://eips.ethereum.org/assets/eip-8483/adversarial-analysis) to within 300 gas per case.
+- **Demand.** The block model's demand comes from our [Glamsterdam fee-market simulation](https://ethresear.ch/t/from-60m-to-200m-simulating-glamsterdam-s-fee-market/25957), and its settled state matches the simulator.
+- **Tests.** The queue recursion, lockout formula, window search and dynamic fee are unit-tested. The dynamic fee is checked against the contract.
 
-These windows describe three families of delay under the model’s assumptions. It treats ordinary demand in aggregate, gives the attacker control over its own transactions and assumes builders and the community do not intervene. Gas costs come from the fork’s EVM, except for the gas-only contract, whose cost is estimated. Other reasons to charge a fee, including state growth and load on the consensus layer, fall outside this comparison. [Full model](../MODEL.md) · [Protocol and gas measurements](sections/1a_protocol.md)
+We searched one family of attacks (ramp and hold, with one filler choice per run), so the windows show what a capable attacker can do, not a proven worst case. An attacker that mixes strategies could do somewhat better. The model assumes builders and the community do not intervene, and other reasons to charge a fee, such as state growth or consensus-layer load, are out of scope. [Model and limitations](../MODEL.md)
 
 ## Reproducing the results
 
-Run from the repository root using the committed inputs.
+From the repository root, with the committed inputs (about 6 minutes):
 
 ```bash
 bash run_all.sh
 ```
 
-To regenerate the inputs as well, use `bash run_all.sh --all`. This requires local clones of ethereum/EIPs, execution-specs and the Glamsterdam simulator at `5f520ed` with run `20260907T122124Z`, plus `uv` and access to a public beacon node. The repository includes the full scenario tables, derivations and validation checks. [Run script](../run_all.sh) · [Detailed results](sections/5_answers.md) · [Analysis plan](../PLAN.md)
+`bash run_all.sh --all` also regenerates the inputs. This needs local clones of ethereum/EIPs and execution-specs, the Glamsterdam simulator run `20260907T122124Z`, and access to a public beacon node. [Run script](../run_all.sh) · [Inputs](../inputs/README.md)

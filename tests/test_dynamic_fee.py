@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from eip8483.constants import D_R, F_MIN_WEI, F_PRE_WEI, T_R  # noqa: E402
+from eip8483.constants import D_R, F_MIN_WEI, F_WEI, T_R  # noqa: E402
 from eip8483.dynamic_fee import fake_exponential, fee_wei, next_excess  # noqa: E402
 
 EXCESS_PRE_FORK = 2**256 - 2
@@ -58,7 +58,7 @@ def test_growth_factor_close_to_e_to_one_seventeenth():
 
 
 def test_lockout_ramp_about_17_ln_ch():
-    # MODEL.md 4.3: about 17 ln(C_H / 1 wei) excess requests reach C_H = 0.001 ETH (~590)
+    # about 17 ln(C_H / 1 wei) excess requests reach C_H = 0.001 ETH (~590)
     c_h = 10**15
     x = next(x for x in range(5000) if fee_wei(x, 0) >= c_h)
     assert abs(x - 17 * math.log(c_h)) <= 2
@@ -98,7 +98,7 @@ needs_evm = pytest.mark.skipif(
 
 
 def _code() -> bytes:
-    return bytes.fromhex((ROOT / "inputs/contracts/validator_runtime_eip8483.hex").read_text().strip()[2:])
+    return bytes.fromhex((ROOT / "inputs/contracts/validator_runtime_dynamic_reference.hex").read_text().strip()[2:])
 
 
 def getter(excess: int, count: int):
@@ -126,7 +126,7 @@ def test_fee_getter_wraps_like_u256_beyond_economic_range(excess):
 @needs_evm
 @pytest.mark.parametrize("count", [0, 1, 700, 10**6])
 def test_fee_getter_pre_fork_is_fixed(count):
-    assert getter(EXCESS_PRE_FORK, count) == F_PRE_WEI
+    assert getter(EXCESS_PRE_FORK, count) == F_WEI
 
 
 @needs_evm

@@ -1,11 +1,25 @@
 # EIP-8483 spam analysis
 
-Analytic research plan for measuring registration-spam cost, FIFO delay and migration readiness. The core approach combines deterministic queue calculations with an aggregate Glamsterdam demand and base-fee model; no transaction-level mempool simulator is planned.
+How much can an attacker delay post-quantum key registrations under EIP-8483, and does the registration fee help? The analysis measures gas on the pinned contract bytecode, runs an aggregate Glamsterdam fee-market model under one family of attacks (ramp the base fee, then hold it, optionally filling blocks with junk registrations), and compares the EIP's constant 0.0005 ETH fee with charging only gas and with the earlier dynamic fee.
 
-- [PLAN.md](PLAN.md): the approach and steps.
-- [MODEL.md](MODEL.md): the model description.
-- [report/final_report.md](report/final_report.md): the final report, answering the three questions (steps 1–6).
-- [report/intermediate_report.md](report/intermediate_report.md): results of steps 1–3 (pinned inputs, scenarios, closed-form attack bounds), kept as written; the final report lists what step 4 revised.
-- [inputs/README.md](inputs/README.md): the pinned input files and their schemas.
+- [report/final_report.md](report/final_report.md): the findings.
+- [report/ethresearch_post.md](report/ethresearch_post.md): draft ethresear.ch post.
+- [MODEL.md](MODEL.md): the model.
+- [inputs/README.md](inputs/README.md): the pinned inputs and their schemas.
 
-To reproduce: `bash run_all.sh` (steps 2–6 and tests from the committed inputs), or `bash run_all.sh --all` to also regenerate the inputs from their sources. Python 3.12; see the final report's "How to reproduce" section for the external repositories that steps 1 and 4's calibration read.
+## Steps
+
+| Step | Script | Output |
+| --- | --- | --- |
+| 1a. Pin the EIP revisions and fork rules | `scripts/s1a_pin_protocol.py` | `inputs/eip8483_pin.json`, `inputs/contracts/` |
+| 1b. Measure gas per registration on the EVM | `scripts/s1b_measure_gas.py` (in `.venv-evm`) | `inputs/registration_gas.json` |
+| 1c. Glamsterdam demand inputs | `scripts/s1c_glamsterdam_inputs.py` | `inputs/demand_*`, `inputs/tip_distribution.csv` |
+| 1d. Eligible-validator count | `scripts/s1d_validator_count.py` | `inputs/validators.json` |
+| 1e. Block-model calibration | `scripts/s1e_block_calibration.py` | `inputs/references/glamsterdam_*` |
+| 2. Scenarios | `scripts/s2_scenarios.py` | `inputs/scenarios.json` |
+| 3. Exposure windows (block model) | `scripts/s3_windows.py` | `results/s3_*.csv` |
+| 4. Answers, tables and figures | `scripts/s4_report.py` | `results/s4_*.csv`, `report/tables/`, `report/figures/` |
+
+The code is in `eip8483/`: `inputs.py` (loader), `block_model.py` (fee market and hold runs), `windows.py` (attacks and exposure windows), `dynamic_fee.py`, `arrivals.py` and `answers.py`.
+
+To reproduce: `bash run_all.sh` (steps 2–4 and tests from the committed inputs, about 6 minutes), or `bash run_all.sh --all` to also regenerate the inputs. Python 3.12. Step 1 reads local clones of `ethereum/EIPs` and `ethereum/execution-specs`, the Glamsterdam simulator output (`glamsterdam-gas-limit-sim`, run `20260907T122124Z`) and a public beacon node; `scripts/evm/setup_evm_venv.sh` builds the EVM environment.

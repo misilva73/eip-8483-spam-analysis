@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Reproduce the reports (PLAN steps 1-6).
+# Reproduce the inputs, results and report (steps 1-4).
 #
-#   bash run_all.sh          # from the committed inputs/: scenarios (step 2), bounds (step 3),
-#                            # block-model refinement and validation (steps 4, 6), answers (step 5), tests
+#   bash run_all.sh          # from the committed inputs/: scenarios (step 2), exposure windows (step 3),
+#                            # answers, tables and figures (step 4), tests
 #   bash run_all.sh --all    # also regenerate inputs/ from their sources (step 1)
 #
 # --all needs: ~/Documents/ef/EIPs and ~/Documents/ef/execution-specs (local clones, read only),
@@ -25,21 +25,16 @@ if [ "${1:-}" = "--all" ]; then
   $PY scripts/s1c_glamsterdam_inputs.py
   echo "== step 1d: eligible-validator snapshot (pinned slot)"
   $PY scripts/s1d_validator_count.py --slot 15852928
-  echo "== step 4 calibration: block-model calibration from the Glamsterdam simulator"
-  $PY scripts/s4_calibration.py
+  echo "== step 1e: block-model calibration from the Glamsterdam simulator"
+  $PY scripts/s1e_block_calibration.py
 fi
 
 echo "== step 2: scenarios"
 $PY scripts/s2_scenarios.py
-echo "== step 3: bound each attack"
-$PY scripts/s3_bounds.py --inputs-dir inputs
-echo "== steps 4 and 6: refine with the block model, validate"
-$PY scripts/s4_refine.py --inputs-dir inputs
-$PY scripts/s4_elasticity.py
-echo "== step 5: answers"
-$PY scripts/s5_answers.py
-echo "== final report figure: burst path"
-$PY scripts/s7_final_figures.py
+echo "== step 3: exposure windows (block model, about 5 minutes)"
+$PY scripts/s3_windows.py
+echo "== step 4: answers, tables and figures"
+$PY scripts/s4_report.py
 echo "== tests"
 $PY -m pytest -q
 [ -x .venv-evm/bin/python ] && .venv-evm/bin/python -m pytest -q tests/test_dynamic_fee.py tests/test_registration_gas.py || true

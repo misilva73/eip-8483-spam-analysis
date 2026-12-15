@@ -1,13 +1,14 @@
-"""Protocol constants (MODEL.md section 7.1).
+"""Protocol constants (MODEL.md section 7).
 
-EIP-8483 values are taken from EIPs commit 03b1c726e1f3c8a2a3ad3a9793e7253c110bb811
-(EIPS/eip-8483.md, last touched 2026-12-10). Provisional EIP values are scenario inputs.
+EIP-8483 values from EIPs commit b65a019600003b4dd7e8a4b39bc7961f7edecd95 (2026-12-14). The
+dynamic-fee constants (T_R, D_R, F_MIN_WEI) are those of the earlier revision c589aaac, kept for
+the dynamic-fee comparison policy.
 """
 
 WEI_PER_ETH = 10**18
 WEI_PER_GWEI = 10**9
 
-# Block and fee market (Glamsterdam, 200M gas limit per gas budget, EIP-8037)
+# Block and fee market (Glamsterdam: 200M gas limit per gas budget, EIP-8037)
 BLOCK_TIME_S = 12
 BLOCKS_PER_HOUR = 3600 // BLOCK_TIME_S  # 300
 BLOCKS_PER_DAY = 24 * BLOCKS_PER_HOUR  # 7,200
@@ -15,13 +16,14 @@ G = 200_000_000  # block gas limit, per gas budget
 T_G = G // 2  # EIP-1559 gas target
 D_B = 8  # base-fee max change denominator
 
-# EIP-8483 validator registration contract
-M_R = 1024  # MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_BLOCK (drain rate)
-T_R = 512  # TARGET_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_BLOCK
-F_MIN_WEI = 1  # MIN_PQ_REGISTRATION_REQUEST_FEE
-D_R = 17  # PQ_REGISTRATION_REQUEST_FEE_UPDATE_FRACTION
-F_PRE_WEI = 500_000_000_000_000  # PRE_FORK_PQ_REGISTRATION_REQUEST_FEE (0.0005 ETH)
-CALLDATA_BYTES = 2014  # 48 BLS pubkey + 72 PQ data + 1894 leanXMSS signature
-STORAGE_WORDS_PER_REQUEST = 5
+# EIP-8483 registration contract
+M_R = 1024  # requests dequeued per block after activation
+F_WEI = 500_000_000_000_000  # constant fee, before and after activation (0.0005 ETH)
+CALLDATA_BYTES = 2064
+STORAGE_WORDS_PER_REQUEST = 6
+EIPS_COMMIT = "b65a019600003b4dd7e8a4b39bc7961f7edecd95"
 
-EIPS_COMMIT = "03b1c726e1f3c8a2a3ad3a9793e7253c110bb811"
+# Dynamic-fee comparison policy (EIP-7002-style excess fee after activation)
+T_R = 512  # target requests per block
+F_MIN_WEI = 1
+D_R = 17  # fee update fraction

@@ -59,7 +59,7 @@ STEADY_FIRST, STEADY_LAST = 3_000, 7_199  # report: "blocks 3,000-7,199"
 TIP_SLICE_TX = "data/cache/tx_gas_results-afeabda3c66ef310.parquet"
 TIP_SLICE_HEADERS = "data/cache/block_headers-e2d92d3d6eb84b09.parquet"
 
-# Which grid cells are low / central / high (see report/sections/1b_demand.md).
+# Which grid cells are low / central / high (see MODEL.md section 7).
 # Elasticity is held at 0.2, the grid value nearest the central empirical estimate 0.175
 # quoted in the Glamsterdam METHODOLOGY (section 6.1); only the demand level moves.
 ROLES = {

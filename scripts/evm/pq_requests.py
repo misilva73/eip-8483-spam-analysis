@@ -42,29 +42,3 @@ def queue_words(sender: int, data: bytes) -> list[int]:
     pk, pq = data[:48], data[48:120]
     w = [sender.to_bytes(32, "big"), pk[:32], pk[32:48] + pq[:16], pq[16:48], pq[48:72] + b"\x00" * 8]
     return [int.from_bytes(x, "big") for x in w]
-
-
-# --- PR #12911 layout (open, unmerged): + target_pubkey (48) + sweep_threshold (2) before the PoP ---
-PR12911_CALLDATA = 2064
-
-
-def to_pr12911(data: bytes, target: bytes, sweep: bytes) -> bytes:
-    """Turn a 2014-byte request into the PR #12911 2064-byte layout (the PoP does not sign the new fields)."""
-    assert len(data) == 2014 and len(target) == 48 and len(sweep) == 2
-    return data[:120] + target + sweep + data[120:]
-
-
-def honest_request_pr12911(seed: bytes, **kw) -> bytes:
-    target = (L.k256(b"target" + seed) + L.k256(b"target2" + seed))[:48]
-    return to_pr12911(honest_request(seed, **kw), target, (2048).to_bytes(2, "little"))
-
-
-def junk_request_pr12911(seed: bytes, **kw) -> bytes:
-    return to_pr12911(junk_request(seed, **kw), b"\x00" * 48, b"\x00\x00")
-
-
-def queue_words_pr12911(sender: int, data: bytes) -> list[int]:
-    """The six words of PR #12911: target[40:48] ++ sweep ++ 0x0000 ++ sender, then as before, w4 gains target[0:8], w5 = target[8:40]."""
-    pk, pq, tgt, sw = data[:48], data[48:120], data[120:168], data[168:170]
-    w = [tgt[40:48] + sw + b"\x00\x00" + sender.to_bytes(20, "big"), pk[:32], pk[32:48] + pq[:16], pq[16:48], pq[48:72] + tgt[:8], tgt[8:40]]
-    return [int.from_bytes(x, "big") for x in w]

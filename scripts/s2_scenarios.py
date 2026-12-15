@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from eip8483 import arrivals  # noqa: E402
-from eip8483.constants import BLOCKS_PER_DAY, BLOCKS_PER_HOUR, EIPS_COMMIT, F_PRE_WEI, WEI_PER_ETH  # noqa: E402
+from eip8483.constants import BLOCKS_PER_DAY, BLOCKS_PER_HOUR, EIPS_COMMIT, F_WEI, WEI_PER_ETH  # noqa: E402
 
 INPUTS = ROOT / "inputs"
 FIG = ROOT / "report" / "figures"
@@ -36,7 +36,7 @@ TIMELINES = [
     {"name": "30/90", "deploy_to_activation_days": 30, "activation_to_deadline_days": 90, "central": True},
     {"name": "30/30", "deploy_to_activation_days": 30, "activation_to_deadline_days": 30, "central": False},
 ]
-F_CONST_REF_ETH = F_PRE_WEI / WEI_PER_ETH  # 0.0005
+F_CONST_REF_ETH = F_WEI / WEI_PER_ETH  # 0.0005
 N_H_CENTRAL = 1_000_000  # validators that must register: snapshot rounded up (see inputs/validators.json)
 # 0, then a 1-1.5-2-3-5-7 series per decade from 1e-5 to 0.1 ETH (contains 0.0005 exactly)
 F_CONST_GRID_ETH = [0.0] + [
@@ -78,10 +78,6 @@ EL_APR_ADDON = 0.003  # tips + MEV on top of consensus issuance, rough (assumpti
 WITHDRAWABILITY_DELAY_DAYS = 256 / 225  # MIN_VALIDATOR_WITHDRAWABILITY_DELAY, 256 epochs
 MAX_WITHDRAWALS_PER_PAYLOAD = 16
 
-# Fallbacks if inputs/registration_gas.json or demand_anchors.json are missing:
-# registration workstream report (hackmd.io/hrc20b1QRpiWGMpSlNS3aw), validator rows.
-DEFAULT_GAS_POST_EMPTY = 160_175  # after activation, queue empty, not first of block
-DEFAULT_GAS_PRE = 649_470  # before activation
 DEFAULT_GAS_PRICE_GWEI = 1.1  # 0.1 base + 1 tip, the EIP adversarial analysis's assumption
 
 
@@ -103,16 +99,9 @@ def demand_case_names() -> tuple[list[str], str, str]:
 def normal_registration_cost() -> dict:
     gas = load_json("registration_gas.json")
     anchors = load_json("demand_anchors.json")
-    src = []
-    try:
-        g_post = gas["cases"]["reused_slots"]["g_R"]
-        g_pre = gas["cases"]["new_slots"]["g_R"]
-        src.append("inputs/registration_gas.json")
-        if not (g_post and g_pre):
-            raise KeyError
-    except (TypeError, KeyError):
-        g_post, g_pre = DEFAULT_GAS_POST_EMPTY, DEFAULT_GAS_PRE
-        src.append("registration workstream report gas table (registration_gas.json not available)")
+    g_post = gas["policies"]["constant"]["honest_first_queue_empty"]["g"]
+    g_pre = gas["policies"]["constant"]["honest_new"]["g"]
+    src = ["inputs/registration_gas.json (constant-fee policy)"]
     price = DEFAULT_GAS_PRICE_GWEI
     if anchors and anchors.get("tau_H_gwei") is not None and anchors.get("base_fee_floor_gwei") is not None:
         price_glam = anchors["tau_H_gwei"] + anchors["base_fee_floor_gwei"]
@@ -173,12 +162,12 @@ C_H_JUSTIFICATION = (
     "20,000 ejected validators re-enter at once (~24 days); for the mean 0x02 validator (790 ETH) it is 25x more. "
     "A rational validator facing a lockout it believes will last to the deadline should pay up to that miss "
     "cost. In practice validators pay less: a price spike looks temporary, wallets and staking tooling cap fees "
-    "near normal levels, and many owners will not watch. Normal registration costs about 0.0007 ETH (160k gas "
+    "near normal levels, and many owners will not watch. Normal registration costs about 0.0008 ETH (260k gas "
     "at 1.1 gwei plus the 0.0005 ETH fee; at Glamsterdam's settled prices, under 0.4 gwei, the gas part is "
-    "smaller still), or 0.0023 ETH at 10x that gas price. "
-    "LOW 0.002 ETH: about 3x the normal cost; inattentive owners and tooling whose fee cap sits near normal "
+    "smaller still), or 0.0033 ETH at 10x that gas price. "
+    "LOW 0.002 ETH: about 2.5x the normal cost; inattentive owners and tooling whose fee cap sits near normal "
     "prices. Pessimistic: makes the lockout cheapest. "
-    "CENTRAL 0.02 ETH: about 30x the normal cost, between the empty-queue and today's-queue miss cost of a "
+    "CENTRAL 0.02 ETH: about 25x the normal cost, between the empty-queue and today's-queue miss cost of a "
     "32 ETH validator; an informed solo or small operator that recognises the attack but "
     "is not certain it will last. "
     "HIGH 0.2 ETH: an attentive operator paying up to its miss cost: a 32 ETH validator facing mass re-entry "
