@@ -197,6 +197,9 @@ def main() -> None:
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), sharey=True)
     for ax, C in zip(axes, inp.C_H_eth):
         for W, col in ((1000, "#257de0"), (5000, "#f47230")):
+            band = cf[(cf.C_H == C) & (cf.W_eth == W) & (cf.F_eth > 0)].pivot_table(index="F_eth", columns="demand", values="hours")
+            band = band[np.isfinite(band).all(axis=1)]
+            ax.fill_between(band.index, band.min(axis=1), band.max(axis=1), color=col, alpha=0.12, lw=0)
             s = cf[(cf.demand == inp.demand_central) & (cf.C_H == C) & (cf.W_eth == W) & (cf.F_eth > 0)].sort_values("F_eth")
             s = s[np.isfinite(s.hours)]
             ax.plot(s.F_eth, s.hours, color=col, lw=2, marker="o", ms=4, label=f"budget {W:,} ETH")
