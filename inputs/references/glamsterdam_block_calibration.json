@@ -67,7 +67,7 @@
     "tip curve": "glamsterdam_tip_curve.csv: mean_tip_slice_wei = gas-weighted mean of the simulator's adapted tip at base fee B over the cached slice; mean_tip_wei rescales it log-linearly in B to the simulator's realised mean tip at the three settled cases (demand_cases.csv mean_tip_sim_gwei); share_tip_le_tauA = gas share with adapted tip <= tau_A."
   },
   "provenance": {
-    "repo": "/Users/maria/Documents/ef/Pricing/glamsterdam-gas-limit-sim",
+    "origin": "https://github.com/misilva73/glamsterdam-gas-limit-sim/releases/download/run-20260907T122124Z/glamsterdam-sim-20260907T122124Z.tar",
     "commit": "5f520edc39d9fa8f51135bb632a6ffc54bccde84",
     "run": "20260907T122124Z",
     "analysis_config_hash": "0xaf08989bd9afb7230bf74365d93b4f328ae7dc142f83ce863eecabda4679f347",
@@ -81,7 +81,7 @@
     "input_sha256": {
       "tip_slice_tx": "bb3eb1c96be19482fff991c025590d1465fcb4b85e6efb46c95fd067d9f94bee"
     },
-    "script": "scripts/s4_calibration.py",
-    "generated_utc": "2026-12-13T08:29:53Z"
+    "script": "scripts/s1e_block_calibration.py",
+    "generated_utc": "2026-12-15T14:17:53Z"
   }
 }

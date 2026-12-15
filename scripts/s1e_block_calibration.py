@@ -3,10 +3,10 @@
 Writes inputs/references/glamsterdam_tip_curve.csv and glamsterdam_block_calibration.json.
 Run only to regenerate them; eip8483/block_model.py reads the committed files.
 
-    .venv/bin/python scripts/s1e_block_calibration.py [--repo ~/Documents/ef/Pricing/glamsterdam-gas-limit-sim]
+    .venv/bin/python scripts/s1e_block_calibration.py [--repo PATH]
 
-Reads (never writes) the simulator repo at its pinned commit: the cached trace slice (same
-files as scripts/s1c_glamsterdam_inputs.py) and output/<run>/per_step for the settled window.
+Reads the same simulator run as scripts/s1c_glamsterdam_inputs.py (its release archive, or a local
+checkout with --repo): the cached trace slice and output/<run>/per_step for the settled window.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,8 +24,8 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "scripts"))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from s1c_glamsterdam_inputs import (ANALYSIS_CONFIG_HASH, PINNED_COMMIT, RUN, STEADY_FIRST, STEADY_LAST,  # noqa: E402
-                                    TIP_SLICE_HEADERS, TIP_SLICE_TX, adapted_tip, weighted_quantiles)
+from s1c_glamsterdam_inputs import (ANALYSIS_CONFIG_HASH, RUN, STEADY_FIRST, STEADY_LAST, TIP_SLICE_HEADERS,  # noqa: E402
+                                    TIP_SLICE_TX, adapted_tip, simulator_source, weighted_quantiles)
 
 OUT = ROOT / "inputs" / "references"
 NEAR_TARGET_CELLS = ["e0.2_d1.5_p16", "e0.2_d2.5_p16"]
@@ -39,14 +38,9 @@ def sha(path: Path) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--repo", default=str(Path.home() / "Documents/ef/Pricing/glamsterdam-gas-limit-sim"))
+    ap.add_argument("--repo", type=Path, help="local glamsterdam-gas-limit-sim checkout (default: the run's release archive)")
     args = ap.parse_args(argv)
-    repo = Path(args.repo)
-    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    if head != PINNED_COMMIT:
-        print(f"ERROR: simulator HEAD {head} != pinned {PINNED_COMMIT}; output files are not in git, so check them out "
-              "at the pinned commit yourself (this script never changes the repo)", file=sys.stderr)
-        return 2
+    repo, head, origin = simulator_source(args.repo)
     anc = json.loads((ROOT / "inputs" / "demand_anchors.json").read_text())
     cases = pd.read_csv(ROOT / "inputs" / "demand_cases.csv").set_index("case")
     tau_A = anc["tau_A_gwei"] * 1e9
@@ -105,7 +99,7 @@ def main(argv=None) -> int:
             "headroom_classes": "gas-weighted quintile midpoints (q10..q90) of max_fee / block base fee for dynamic-fee transactions in the cached slice; a queued transaction arriving at base fee B_a stays includable while B <= h B_a (sim.workload.adapt_bids scales the cap with the arrival base fee). Legacy transactions (8% of gas) are lumped in.",
             "tip curve": "glamsterdam_tip_curve.csv: mean_tip_slice_wei = gas-weighted mean of the simulator's adapted tip at base fee B over the cached slice; mean_tip_wei rescales it log-linearly in B to the simulator's realised mean tip at the three settled cases (demand_cases.csv mean_tip_sim_gwei); share_tip_le_tauA = gas share with adapted tip <= tau_A.",
         },
-        provenance=dict(repo=str(repo), commit=PINNED_COMMIT, run=RUN, analysis_config_hash=ANALYSIS_CONFIG_HASH,
+        provenance=dict(origin=origin, commit=head, run=RUN, analysis_config_hash=ANALYSIS_CONFIG_HASH,
                         inputs={"tip_slice_tx": TIP_SLICE_TX, "tip_slice_headers": TIP_SLICE_HEADERS,
                                 **{f"per_step_{k}": f"output/{RUN}/per_step/{v}.parquet" for k, v in ALL_CELLS.items()}},
                         input_sha256={"tip_slice_tx": sha(repo / TIP_SLICE_TX)},

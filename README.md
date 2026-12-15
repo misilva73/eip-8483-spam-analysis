@@ -22,4 +22,9 @@ How much can an attacker delay post-quantum key registrations under EIP-8483, an
 
 The code is in `eip8483/`: `inputs.py` (loader), `block_model.py` (fee market and hold runs), `windows.py` (attacks and exposure windows), `dynamic_fee.py`, `arrivals.py` and `answers.py`.
 
-To reproduce: `bash run_all.sh` (steps 2–4 and tests from the committed inputs, about 6 minutes), or `bash run_all.sh --all` to also regenerate the inputs. Python 3.12. Step 1 reads local clones of `ethereum/EIPs` and `ethereum/execution-specs`, the Glamsterdam simulator output (`glamsterdam-gas-limit-sim`, run `20260907T122124Z`) and a public beacon node; `scripts/evm/setup_evm_venv.sh` builds the EVM environment.
+To reproduce: `bash run_all.sh` (steps 2–4 and tests from the committed inputs, about 6 minutes), or `bash run_all.sh --all` to also regenerate the inputs. Python 3.12. Step 1 downloads its sources, checks their SHA-256 and caches them in `data/` (pinned in `scripts/sources.py`):
+
+- EIP-8483 from `ethereum/EIPs` at pinned commits.
+- An `ethereum/execution-specs` snapshot at commit `a8fb5d46` ([release](https://github.com/misilva73/eip-8483-spam-analysis/releases/tag/execution-specs-a8fb5d46)); `scripts/evm/setup_evm_venv.sh` builds the EVM environment from it.
+- The Glamsterdam simulator output, run `20260907T122124Z` ([release](https://github.com/misilva73/glamsterdam-gas-limit-sim/releases/tag/run-20260907T122124Z), about 400 MB).
+- The eligible-validator count, from a public beacon node.

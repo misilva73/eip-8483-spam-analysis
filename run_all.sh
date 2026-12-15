@@ -5,9 +5,9 @@
 #                            # answers, tables and figures (step 4), tests
 #   bash run_all.sh --all    # also regenerate inputs/ from their sources (step 1)
 #
-# --all needs: ~/Documents/ef/EIPs and ~/Documents/ef/execution-specs (local clones, read only),
-# ~/Documents/ef/Pricing/glamsterdam-gas-limit-sim with run 20260907T122124Z, uv, and network
-# access to a public beacon node. Paths can be overridden, see each script's --help.
+# --all needs uv and network access to GitHub (EIP text and the pinned execution-specs and
+# Glamsterdam-run archives, about 400 MB, cached in data/; see scripts/sources.py), PyPI and a
+# public beacon node.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MPLCONFIGDIR="${MPLCONFIGDIR:-${TMPDIR:-/tmp}/mpl}"

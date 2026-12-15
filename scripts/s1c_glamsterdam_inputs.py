@@ -1,7 +1,8 @@
 """Step 1c: ordinary-demand inputs from the Glamsterdam fee-market analysis.
 
-Reads the published run 20260907T122124Z of the Glamsterdam gas-limit simulator
-(read-only; the simulator is NOT run) and writes:
+Reads the published run 20260907T122124Z of the Glamsterdam gas-limit simulator (the simulator
+is NOT run): by default the run's release archive, downloaded and checked by scripts/sources.py,
+or with --repo a local checkout at the pinned commit. Writes:
 
 - inputs/demand_cases.csv      low / central / high demand cases (MODEL.md 5.1, 7.3)
 - inputs/demand_grid.csv       the full 12-cell grid, with the three chosen cells marked
@@ -44,17 +45,16 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "scripts"))
 from eip8483.constants import D_B, G, T_G, WEI_PER_GWEI  # noqa: E402
+from sources import SIM_RUN as RUN, SIM_URL, sim_dir  # noqa: E402
 
-DEFAULT_REPO = Path.home() / "Documents/ef/Pricing/glamsterdam-gas-limit-sim"
-PINNED_COMMIT = "5f520edc39d9fa8f51135bb632a6ffc54bccde84"
-RUN = "20260907T122124Z"
+PINNED_COMMIT = "5f520edc39d9fa8f51135bb632a6ffc54bccde84"  # the release tag run-<RUN> points here
 SOURCE_RANGE = (25_168_786, 25_319_985)
 ANALYSIS_CONFIG_HASH = "0xaf08989bd9afb7230bf74365d93b4f328ae7dc142f83ce863eecabda4679f347"
 STEADY_FIRST, STEADY_LAST = 3_000, 7_199  # report: "blocks 3,000-7,199"
 
-# Replay-row slice cached locally (the only cached part of the trace with the run's
+# Replay-row slice cached by the simulator (the only cached part of the trace with the run's
 # analysis_config_hash and enough blocks to measure tips), and its headers.
 TIP_SLICE_TX = "data/cache/tx_gas_results-afeabda3c66ef310.parquet"
 TIP_SLICE_HEADERS = "data/cache/block_headers-e2d92d3d6eb84b09.parquet"
@@ -96,6 +96,20 @@ def git_dirty_tracked(repo: Path) -> list[str]:
         ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=no"], text=True
     )
     return [line for line in out.splitlines() if line.strip()]
+
+
+def simulator_source(repo: Path | None, allow_other_commit: bool = False) -> tuple[Path, str, str]:
+    """(directory laid out like the simulator repo, its commit, where it came from)."""
+    if repo is None:
+        return sim_dir(), PINNED_COMMIT, SIM_URL
+    repo = repo.expanduser().resolve()
+    head = git_head(repo)
+    if head != PINNED_COMMIT and not allow_other_commit:
+        sys.exit(f"{repo} is at {head}, expected {PINNED_COMMIT} (pass --allow-other-commit to override)")
+    dirty = git_dirty_tracked(repo)
+    if dirty:
+        print("WARNING: tracked files modified in the Glamsterdam repo:", dirty)
+    return repo, head, str(repo)
 
 
 def weighted_quantiles(values: np.ndarray, weights: np.ndarray, qs) -> np.ndarray:
@@ -150,21 +164,13 @@ def classify(util_max: float, b0_gwei: float) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--repo", type=Path, default=DEFAULT_REPO, help="glamsterdam-gas-limit-sim checkout")
+    ap.add_argument("--repo", type=Path, help="local glamsterdam-gas-limit-sim checkout (default: the run's release archive)")
     ap.add_argument("--allow-other-commit", action="store_true")
     ap.add_argument("--out", type=Path, default=ROOT / "inputs")
     ap.add_argument("--figures", type=Path, default=ROOT / "report/figures")
     ap.add_argument("--no-figures", action="store_true")
     args = ap.parse_args()
-    repo = args.repo.expanduser().resolve()
-
-    # --- pin the source -------------------------------------------------------------
-    head = git_head(repo)
-    if head != PINNED_COMMIT and not args.allow_other_commit:
-        sys.exit(f"{repo} is at {head}, expected {PINNED_COMMIT} (pass --allow-other-commit to override)")
-    dirty = git_dirty_tracked(repo)
-    if dirty:
-        print("WARNING: tracked files modified in the Glamsterdam repo:", dirty)
+    repo, head, origin = simulator_source(args.repo, args.allow_other_commit)
 
     run_dir = repo / "output" / RUN
     analysis_dir = repo / "output" / "analysis" / RUN
@@ -360,7 +366,7 @@ def main() -> None:
         },
         "provenance": {
             "source": "Glamsterdam gas-limit simulation, run " + RUN + " (https://ethresear.ch/t/from-60m-to-200m-simulating-glamsterdam-s-fee-market/25957)",
-            "repo": str(repo),
+            "origin": origin,
             "commit": head,
             "commit_pinned": PINNED_COMMIT,
             "run": RUN,
@@ -370,7 +376,7 @@ def main() -> None:
             "steady_window_positions": [STEADY_FIRST, STEADY_LAST],
             "input_sha256": {k: sha256(p) for k, p in files.items()},
             "input_paths": {k: str(p.relative_to(repo)) for k, p in files.items()},
-            "tip_slice_note": "Only 3,999 of the trace's 151,144 source blocks are cached locally (one ~13 h window on 2026-06-12); tips come from that slice. The full trace needs ClickHouse access and was not fetched.",
+            "tip_slice_note": "Only 3,999 of the trace's 151,144 source blocks are in the simulator's cache (one ~13 h window on 2026-06-12); tips come from that slice. The full trace needs ClickHouse access and was not fetched.",
             "script": "scripts/s1c_glamsterdam_inputs.py",
             "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         },

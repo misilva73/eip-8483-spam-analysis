@@ -1,6 +1,6 @@
 # Pinned inputs
 
-Small, committed files that steps 1 and 2 produce and steps 3 and 4 read. Each is written by one script in `scripts/`; rerun that script to regenerate it. Every file carries a `provenance` block (source, commit or snapshot date, script).
+Small, committed files that steps 1 and 2 produce and steps 3 and 4 read. Each is written by one script in `scripts/`; rerun that script to regenerate it. Every file carries a `provenance` block (source, commit or snapshot date, script). Step 1's downloaded sources are pinned by URL and SHA-256 in `scripts/sources.py`.
 
 | File | Produced by | Contents |
 | --- | --- | --- |

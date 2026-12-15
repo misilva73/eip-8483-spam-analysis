@@ -134,4 +134,4 @@ From the repository root, with the committed inputs (about 6 minutes):
 bash run_all.sh
 ```
 
-`bash run_all.sh --all` also regenerates the inputs. This needs local clones of ethereum/EIPs and execution-specs, the Glamsterdam simulator run `20260907T122124Z`, and access to a public beacon node. [Run script](../run_all.sh) · [Inputs](../inputs/README.md)
+`bash run_all.sh --all` also regenerates the inputs. It downloads the pinned sources (EIP-8483 from ethereum/EIPs, an execution-specs snapshot and the Glamsterdam simulator run `20260907T122124Z`, about 400 MB), checks their hashes, and queries a public beacon node. [Run script](../run_all.sh) · [Inputs](../inputs/README.md)

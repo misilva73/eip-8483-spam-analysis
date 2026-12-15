@@ -2,8 +2,8 @@
 
     .venv/bin/python scripts/s1a_pin_protocol.py
 
-Reads (read-only) the local clones ~/Documents/ef/EIPs and ~/Documents/ef/execution-specs with
-`git show <commit>:<path>`. Writes inputs/contracts/*.hex and inputs/eip8483_pin.json.
+Reads EIPS/eip-8483.md from GitHub at pinned ethereum/EIPs commits and the fork's gas.py from the
+pinned execution-specs tarball (scripts/sources.py). Writes inputs/contracts/*.hex and inputs/eip8483_pin.json.
 
 Three EIP revisions are pinned:
 - the current EIP (constant fee, 2,064-byte request, 6 storage words): the policy analysed;
@@ -17,31 +17,29 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
-import subprocess
+import sys
 from pathlib import Path
 
 from Crypto.Hash import keccak
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sources import ES_COMMIT, eip_text, execution_specs_file  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ROOT / "inputs" / "contracts"
-EIPS_REPO = Path.home() / "Documents/ef/EIPs"
-ES_REPO = Path.home() / "Documents/ef/execution-specs"
-ES_COMMIT = "a8fb5d463ba3aee0d8df4f7838699997d0a04d60"  # origin/eips/bogota/eip-8483
-
-REVISIONS = {  # name: (EIPs commit, calldata bytes, storage words, description)
-    "current": ("b65a019600003b4dd7e8a4b39bc7961f7edecd95", 2064, 6, "constant 0.0005 ETH fee before and after activation"),
-    "dynamic_reference": ("c589aaac4f1efe01237401e7e0be517eda256ce3", 2014, 5, "0.0005 ETH before activation, dynamic fee after (target 512, update fraction 17, minimum 1 wei)"),
-    "constant_reference": ("690092176c2329012c61a376280017e7900f2f82", 2014, 5, "constant 0.0005 ETH fee, otherwise as dynamic_reference"),
+REVISIONS = {  # name: (EIPs commit, commit date, calldata bytes, storage words, description)
+    "current": ("b65a019600003b4dd7e8a4b39bc7961f7edecd95", "2026-12-14T17:10:40Z", 2064, 6,
+                "constant 0.0005 ETH fee before and after activation"),
+    "dynamic_reference": ("c589aaac4f1efe01237401e7e0be517eda256ce3", "2026-12-12T07:02:44-07:00", 2014, 5,
+                          "0.0005 ETH before activation, dynamic fee after (target 512, update fraction 17, minimum 1 wei)"),
+    "constant_reference": ("690092176c2329012c61a376280017e7900f2f82", "2026-12-13T05:01:31-07:00", 2014, 5,
+                           "constant 0.0005 ETH fee, otherwise as dynamic_reference"),
 }
 FEE_PUSH = bytes.fromhex("6601c6bf52634000")  # PUSH7 0.0005 ETH
 
 
-def git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
-
-
 def runtime(commit: str) -> bytes:
-    md = git(EIPS_REPO, "show", f"{commit}:EIPS/eip-8483.md")
+    md = eip_text(commit)
     rt, init, *_ = [bytes.fromhex(h[2:]) for h in re.findall(r"```\n(0x[0-9a-fA-F]+)\n```", md)]
     assert init.endswith(rt)
     return rt
@@ -55,16 +53,16 @@ def const(src: str, name: str) -> int:
 def main() -> None:
     CONTRACTS.mkdir(parents=True, exist_ok=True)
     revisions = {}
-    for name, (commit, size, words, desc) in REVISIONS.items():
+    for name, (commit, date, size, words, desc) in REVISIONS.items():
         rt = runtime(commit)
         assert FEE_PUSH in rt and size.to_bytes(2, "big") in rt
         path = CONTRACTS / f"validator_runtime_{name}.hex"
         path.write_text("0x" + rt.hex() + "\n")
-        revisions[name] = {"commit": commit, "date": git(EIPS_REPO, "log", "-1", "--format=%cI", commit).strip(), "calldata_bytes": size,
+        revisions[name] = {"commit": commit, "date": date, "calldata_bytes": size,
                            "storage_words": words, "fees": desc, "file": str(path.relative_to(ROOT)),
                            "keccak256": "0x" + keccak.new(digest_bits=256, data=rt).hexdigest()}
 
-    gas_src = git(ES_REPO, "show", f"{ES_COMMIT}:src/ethereum/forks/bogota/vm/gas.py")
+    gas_src = execution_specs_file("src/ethereum/forks/bogota/vm/gas.py")
     c = {n: const(gas_src, n) for n in ["COST_PER_STATE_BYTE", "STATE_BYTES_PER_STORAGE_SET", "TX_BASE", "TX_VALUE_COST", "COLD_ACCOUNT_ACCESS",
                                         "STORAGE_WRITE", "ACCOUNT_WRITE", "TX_DATA_TOKEN_FLOOR", "TX_MAX_GAS_LIMIT"]}
     floor = lambda size, value: c["TX_BASE"] + c["COLD_ACCOUNT_ACCESS"] + (c["TX_VALUE_COST"] if value else 0) + size * 4 * c["TX_DATA_TOKEN_FLOOR"]  # noqa: E731

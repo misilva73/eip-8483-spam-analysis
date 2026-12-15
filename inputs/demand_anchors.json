@@ -51,7 +51,7 @@
   },
   "provenance": {
     "source": "Glamsterdam gas-limit simulation, run 20260907T122124Z (https://ethresear.ch/t/from-60m-to-200m-simulating-glamsterdam-s-fee-market/25957)",
-    "repo": "/Users/maria/Documents/ef/Pricing/glamsterdam-gas-limit-sim",
+    "origin": "https://github.com/misilva73/glamsterdam-gas-limit-sim/releases/download/run-20260907T122124Z/glamsterdam-sim-20260907T122124Z.tar",
     "commit": "5f520edc39d9fa8f51135bb632a6ffc54bccde84",
     "commit_pinned": "5f520edc39d9fa8f51135bb632a6ffc54bccde84",
     "run": "20260907T122124Z",
@@ -81,8 +81,8 @@
       "tip_slice_tx": "data/cache/tx_gas_results-afeabda3c66ef310.parquet",
       "tip_slice_headers": "data/cache/block_headers-e2d92d3d6eb84b09.parquet"
     },
-    "tip_slice_note": "Only 3,999 of the trace's 151,144 source blocks are cached locally (one ~13 h window on 2026-06-12); tips come from that slice. The full trace needs ClickHouse access and was not fetched.",
+    "tip_slice_note": "Only 3,999 of the trace's 151,144 source blocks are in the simulator's cache (one ~13 h window on 2026-06-12); tips come from that slice. The full trace needs ClickHouse access and was not fetched.",
     "script": "scripts/s1c_glamsterdam_inputs.py",
-    "generated_utc": "2026-12-12T07:24:45Z"
+    "generated_utc": "2026-12-15T14:17:51Z"
   }
 }

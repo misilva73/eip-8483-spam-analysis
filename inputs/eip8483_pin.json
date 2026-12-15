@@ -1,7 +1,7 @@
 {
   "provenance": {
     "script": "scripts/s1a_pin_protocol.py",
-    "run_date": "2026-12-14",
+    "run_date": "2026-12-15",
     "execution_specs_commit": "a8fb5d463ba3aee0d8df4f7838699997d0a04d60",
     "execution_specs_branch": "origin/eips/bogota/eip-8483 (Amsterdam rules + EIP-8141 + EIP-8483 prototype)"
   },
