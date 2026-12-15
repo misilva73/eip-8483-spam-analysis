@@ -29,6 +29,7 @@ RES, TAB, FIG = ROOT / "results", ROOT / "report" / "tables", ROOT / "report" / 
 LABEL = {"constant": "constant fee (EIP)", "gas_only": "gas only", "dynamic": "dynamic fee"}
 COLOR = {"constant": "#257de0", "gas_only": "#f47230", "dynamic": "#00b894"}  # categorical slots 1-3
 BUDGETS = [100, 500, 1000, 5000]
+SMALL_FEE = 0.0001  # marked on fee_tradeoff.png: the small fee the report compares with the EIP's
 
 
 def write(name: str, text: str) -> None:
@@ -250,6 +251,8 @@ def main() -> None:
             ax.plot(cost, s.hours, color=shades[C], lw=2, marker="o", ms=4, label=f"C_H = {C_eth:g} ETH")
             ref_pt = np.isclose(s.F_eth, inp.F_eth)
             ax.plot(cost[ref_pt], s.hours[ref_pt], "o", ms=10, mfc="none", mec="#191919", mew=1.5)
+            small = np.isclose(s.F_eth, SMALL_FEE)
+            ax.plot(cost[small], s.hours[small], "s", ms=9, mfc="none", mec="#191919", mew=1.5)
         ax.axhline(hours(inp.targets_blocks[inp.target_central]), color="#999999", lw=0.8, ls="--")
         ax.set(xscale="log", yscale="log", title=f"attacker budget {W:,} ETH",
                xlabel=f"total paid by {inp.N_H:,} honest validators (ETH)")
@@ -257,6 +260,7 @@ def main() -> None:
     axes[0].text(axes[0].get_xlim()[0] * 1.2, hours(inp.targets_blocks[inp.target_central]) * 1.12, inp.target_central, color="#666666", fontsize=8)
     axes[0].set_ylabel("exposure window (hours)")
     axes[0].plot([], [], "o", ms=10, mfc="none", mec="#191919", mew=1.5, label="EIP fee (0.0005 ETH)")
+    axes[0].plot([], [], "s", ms=9, mfc="none", mec="#191919", mew=1.5, label=f"fee of {SMALL_FEE:g} ETH")
     axes[0].legend(frameon=False, fontsize=9)
     fig.tight_layout()
     log_labels(fig)
