@@ -35,7 +35,7 @@ SCENARIOS = {"constant": ("constant fee (EIP)", COLOR["constant"], "-"),
              "hybrid": ("fee on consolidations only", "#6a4ce2", "-"),
              "gas_only": ("gas only", COLOR["gas_only"], "-"),
              "gas_only_no_consolidations": ("gas only, no consolidations", COLOR["gas_only"], "--")}
-SMALL_FEE = 0.0001  # marked on fee_tradeoff.png: the small fee the report compares with the EIP's
+SMALL_FEE = 0.0003  # marked on fee_tradeoff.png: the small fee the report compares with the EIP's
 
 
 def write(name: str, text: str) -> None:

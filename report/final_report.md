@@ -164,7 +164,7 @@ Honest validators pay for this protection. Without an attack, a million registra
 
 ![Exposure window against the total paid by honest validators, one point per constant fee](figures/fee_tradeoff.png)
 
-*Central demand. Each point is one constant fee; the leftmost point is a zero fee, the circles mark the EIP's 0.0005 ETH and the squares 0.0001 ETH. Moving right, validators pay more. For a 0.02 ETH spending limit, the window stops shrinking at about 2,000 ETH of total cost; paying more makes it longer again.*
+*Central demand. Each point is one constant fee; the leftmost point is a zero fee, the circles mark the EIP's 0.0005 ETH and the squares 0.0003 ETH. Moving right, validators pay more. For a 0.02 ETH spending limit, the window stops shrinking at about 2,000 ETH of total cost; paying more makes it longer again.*
 
 ## Which assumptions matter most?
 
