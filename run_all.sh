@@ -5,7 +5,7 @@
 #                            # answers, tables and figures (step 4), tests
 #   bash run_all.sh --all    # also regenerate inputs/ from their sources (step 1)
 #
-# --all needs uv and network access to GitHub (EIP text and the pinned execution-specs and
+# --all needs uv and network access to GitHub (EIP text, the lean-xmss signer and the pinned execution-specs and
 # Glamsterdam-run archives, about 400 MB, cached in data/; see scripts/sources.py), PyPI and a
 # public beacon node.
 set -euo pipefail

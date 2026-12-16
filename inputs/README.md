@@ -4,8 +4,8 @@ Small, committed files that steps 1 and 2 produce and steps 3 and 4 read. Each i
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `eip8483_pin.json` | `scripts/s1a_pin_protocol.py` | EIP revisions (current, dynamic-fee and constant-fee references), bytecode hashes, execution-specs commit, fork rules |
-| `contracts/validator_runtime_*.hex` | `scripts/s1a_pin_protocol.py` | runtime bytecode of each pinned revision |
+| `eip8483_pin.json` | `scripts/s1a_pin_protocol.py` | contract revisions (current `hegota-devnet-1` contract, dynamic-fee and constant-fee references), the leanXMSS verifier, bytecode hashes, execution-specs commit, fork rules |
+| `contracts/*.hex` | `scripts/s1a_pin_protocol.py` | runtime bytecode of each pinned revision and of the leanXMSS verifier |
 | `registration_gas.json` | `scripts/s1b_measure_gas.py` | gas per registration for each policy and storage case, measured on the execution-specs EVM |
 | `demand_cases.csv` | `scripts/s1c_glamsterdam_inputs.py` | one row per Glamsterdam demand case: starting base fee, utilisation, regime |
 | `demand_anchors.json` | `scripts/s1c_glamsterdam_inputs.py` | $E_0, S_0, P_0, N_B$, tips $\tau_A, \tau_H$, base-fee floor |
@@ -23,7 +23,7 @@ Units: gas in gas units, prices in gwei per gas, fees and budgets in ETH, durati
 
 ```json
 {
-  "provenance": {"script": "...", "execution_specs_commit": "...", "eip_commit": "...", "bytecode_keccak256": "..."},
+  "provenance": {"script": "...", "execution_specs_commit": "...", "contract": "...", "bytecode_keccak256": "...", "verifier_keccak256": "..."},
   "units": "...",
   "cases": {"<case>": "description"},
   "policies": {
@@ -32,12 +32,11 @@ Units: gas in gas units, prices in gwei per gas, fees and budgets in ETH, durati
     "dynamic":  {"<case>": {"g": 0, "s": 0, "e": 0}}
   },
   "dynamic_overhead": {"honest_e": 0, "attacker_e": 0, "count_slot_state": 97920},
-  "replays_per_transaction": {"n_max": 396, "ok": true},
-  "eip_text_check": {"<case>": 0}
+  "replays_per_transaction": {"n_max": 767, "ok": true}
 }
 ```
 
-`g` is what the sender pays, `s` the state-gas part, `e` what counts against the block's execution budget. Cases: `honest_new` (before activation, all six words new), `honest` (after activation, over an old record), `honest_first_queue_empty` (the usual post-activation case: alone in its block with the queue empty, so it re-creates the tail slot, and the count slot under the dynamic fee), `attacker_new` (cheapest junk into empty slots), `attacker_own` (junk over the attacker's own identical records), `attacker_honest` and `attacker_honest_no_target` (junk over honest records, with or without the target fields set), `tail_extra` (and `first_extra` for the dynamic fee). Attacker cases are per replay through a relay contract, marginal over the transaction overhead. Gas-only is the current bytecode with the fee constant set to zero, called without value; the dynamic policy is the constant-fee measurement plus the measured overhead of the dynamic-fee bytecode.
+`g` is what the sender pays, `s` the state-gas part, `e` what counts against the block's execution budget. Honest cases are signed 2,394-byte registrations sent one per transaction: `honest_new` (before activation, all five words new), `honest` (after activation, over an old record), `honest_first_queue_empty` (the usual post-activation case: alone in its block with the queue empty, so it re-creates the tail slot, and the count slot under the dynamic fee), `consolidation_first_queue_empty` (a 128-byte honest consolidation in the same position), `tail_extra` (and `first_extra` for the dynamic fee). Junk is the cheapest accepted request, a consolidation of 128 zero bytes: `attacker_new` (into empty slots), `attacker_own` (over the attacker's own identical records), `attacker_honest` (over honest registration records). `attacker_reg_new`, `attacker_reg_own` and `attacker_reg_honest` are the same for the cheapest junk registration (the scenario without consolidations), with one non-zero word fewer than measured, as an attacker grinding its key gets. Attacker cases are per replay through a relay contract, marginal over the transaction overhead. Gas-only is the current bytecode with the fee constant set to zero, called without value. The dynamic policy adds the measured overhead of the dynamic-fee bytecode to the constant-fee measurement: to the pre-refund execution gas, with the calldata floor re-applied, for honest requests, and to the marginal gas for junk.
 
 ### `demand_cases.csv`
 

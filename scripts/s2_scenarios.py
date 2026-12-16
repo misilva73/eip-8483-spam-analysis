@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from eip8483 import arrivals  # noqa: E402
-from eip8483.constants import BLOCKS_PER_DAY, BLOCKS_PER_HOUR, EIPS_COMMIT, F_WEI, WEI_PER_ETH  # noqa: E402
+from eip8483.constants import BLOCKS_PER_DAY, BLOCKS_PER_HOUR, CONTRACT, F_WEI, WEI_PER_ETH  # noqa: E402
 
 INPUTS = ROOT / "inputs"
 FIG = ROOT / "report" / "figures"
@@ -293,7 +293,7 @@ def main() -> None:
         "provenance": {
             "script": "scripts/s2_scenarios.py",
             "generated_utc": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "eip_commit": EIPS_COMMIT,
+            "contract": CONTRACT,
             "validators_snapshot": f"inputs/validators.json, slot {val['snapshot_slot']} ({val['snapshot_date']})",
             "sources": [
                 "EIPS/eip-8483.md at EIPs commit 03b1c726 (Rationale, Security Considerations)",

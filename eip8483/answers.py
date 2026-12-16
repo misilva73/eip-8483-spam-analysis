@@ -41,17 +41,35 @@ def fee_interval(F: np.ndarray, d: np.ndarray, target: float, C_H_eth: float) ->
     return dict(F_star_eth=float(F[ok][0]), F_max_eth=float(F[ok][-1]), interval=txt)
 
 
-def md_table(df: pd.DataFrame, fmt: str = "{:,.3g}") -> str:
+def md_table(df: pd.DataFrame, fmt="{:,.3g}") -> str:
+    """Markdown table; fmt is a format string or a function for float cells."""
+    f = fmt if callable(fmt) else fmt.format
+
     def cell(v):
         if isinstance(v, (bool, np.bool_)):
             return "yes" if v else "no"
         if isinstance(v, (float, np.floating)):
-            return "–" if np.isnan(v) else "∞" if np.isinf(v) else fmt.format(v)
+            return "–" if np.isnan(v) else "∞" if np.isinf(v) else f(v)
         if isinstance(v, (int, np.integer)):
             return f"{v:,}"
         return str(v)
     head = ["| " + " | ".join(map(str, df.columns)) + " |", "|" + " --- |" * len(df.columns)]
     return "\n".join(head + ["| " + " | ".join(cell(v) for v in r) + " |" for r in df.itertuples(index=False)]) + "\n"
+
+
+def fmt_hours(x: float) -> str:
+    """Two significant figures, whole hours from 100 up (no exponent)."""
+    return f"{x:,.0f}" if x >= 100 else f"{x:,.2g}"
+
+
+def fmt_duration(x: float) -> str:
+    """Hours as 15min, 1h12min or 89h (whole hours from 10 h up)."""
+    m = round(x * 60)
+    if m < 60:
+        return f"{m}min"
+    if x >= 10:
+        return f"{x:,.0f}h"
+    return f"{m // 60}h{m % 60}min" if m % 60 else f"{m // 60}h"
 
 
 def hours(blocks):

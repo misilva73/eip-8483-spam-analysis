@@ -21,6 +21,9 @@ Variants (where the junk is written; the contract reuses queue slots below its h
             each record first costs a new-slot write and the pre-activation fee)
     honest  over honest pre-activation records, no pre-spam, at most N_H x share registered before activation
 
+consolidation_scenarios() adds two alternatives: no consolidations (junk registrations as spam) and a fee on
+consolidations only (honest registrations and junk registrations pay gas only).
+
 The dynamic-fee policy cannot use junk as filler (more than T_R = 512 per block multiplies the fee by
 e^(1/17) each), so it has the base variant plus two fee-driven attacks in closed form.
 """
@@ -28,7 +31,7 @@ e^(1/17) each), so it has the base variant plus two fee-driven attacks in closed
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -86,6 +89,13 @@ class Policy:
     F_wei: int  # fee after activation (dynamic: the fee at zero excess)
     F_pre_wei: int  # fee before activation
     junk: bool  # whether junk registrations can be the hold filler
+    spam: str = "consolidation"  # the junk request: a zero consolidation, or a junk registration
+    F_spam_wei: int | None = None  # fee on each junk request before and after activation, if not the honest fee
+
+    @property
+    def spam_fee(self) -> tuple[int, int]:
+        """Fee on a junk request after and before activation."""
+        return (self.F_wei, self.F_pre_wei) if self.F_spam_wei is None else (self.F_spam_wei, self.F_spam_wei)
 
 
 def policies(inp: Inputs, F_grid: bool = True) -> list[Policy]:
@@ -95,6 +105,20 @@ def policies(inp: Inputs, F_grid: bool = True) -> list[Policy]:
     # a zero fee sends no value, so it pays gas-only gas
     out += [Policy("constant", inp.gas["gas_only" if f == 0 else "constant"], eth_to_wei(f), eth_to_wei(f), True) for f in fees]
     return out
+
+
+def consolidation_scenarios(inp: Inputs) -> list[Policy]:
+    """Alternatives to consolidations without a proof of possession, at the reference fee F:
+    - no consolidations, constant fee or gas-only: the cheapest spam is a junk registration;
+    - hybrid: registrations pay only gas and consolidations pay F. Honest validators pay gas-only gas and no fee;
+      the attacker spams with free junk registrations or paid zero consolidations, whichever delays more
+      (two policies named "hybrid", so hold_windows keeps the better)."""
+    F, go, go_reg, con = inp.F_wei, inp.gas["gas_only"], inp.gas_reg_spam["gas_only"], inp.gas["constant"]
+    paid_cons = replace(go, attacker_new=con.attacker_new, attacker_own=con.attacker_own, attacker_honest=con.attacker_honest)
+    return [Policy("constant_no_consolidations", inp.gas_reg_spam["constant"], F, F, True, "registration"),
+            Policy("gas_only_no_consolidations", go_reg, 0, 0, True, "registration"),
+            Policy("hybrid", go_reg, 0, 0, True, "registration"),
+            Policy("hybrid", paid_cons, 0, 0, True, "consolidation", F)]
 
 
 def b_need(p: Policy, C_H_wei: int, tau_H: int) -> int:
@@ -156,7 +180,8 @@ def variants(inp: Inputs, runs: Runs, p: Policy, B: np.ndarray, gas: np.ndarray,
             if (j, caps[v]) not in cache:
                 cache[(j, caps[v])] = junk_path(gas, price, j, caps[v])
             R, cg, q = cache[(j, caps[v])]
-            per_reg = p.F_wei + (p.F_pre_wei + p.gas.attacker_new.g * (runs.B0 + tA) if v == "own" else 0)
+            F, F_pre = p.spam_fee
+            per_reg = F + (F_pre + p.gas.attacker_new.g * (runs.B0 + tA) if v == "own" else 0)
             out.append((v, cg + R * per_reg, R, q))
     return out
 
@@ -174,7 +199,7 @@ def hold_windows(inp: Inputs, runs: Runs, pols: list[Policy]) -> list[dict]:
                 Bn = b_need(p, int(C_eth * 1e18), inp.tau_H_wei)
                 if Bn <= runs.B0:  # honest validators are priced out without an attack
                     for w in inp.budgets_eth:
-                        best[(p.name, p.F_wei, C_name, w)] = dict(delta_blocks=math.inf, run=-1, variant="", stop=-1, B_need=Bn)
+                        best[(p.name, p.F_wei, C_name, w)] = dict(delta_blocks=math.inf, run=-1, variant="", stop=-1, B_need=Bn, spam="")
                     continue
                 for v, cost, R, q in vs:
                     n = int(np.searchsorted(cost, W[-1], side="right"))
@@ -182,12 +207,13 @@ def hold_windows(inp: Inputs, runs: Runs, pols: list[Policy]) -> list[dict]:
                     for k, w in enumerate(inp.budgets_eth):
                         key = (p.name, p.F_wei, C_name, w)
                         if key not in best or d[k] > best[key]["delta_blocks"]:
-                            best[key] = dict(delta_blocks=float(d[k]), run=r, variant=v, stop=int(stop[k]), B_need=Bn)
+                            best[key] = dict(delta_blocks=float(d[k]), run=r, variant=v, stop=int(stop[k]), B_need=Bn,
+                                             spam=p.spam if v != "base" else "")
     rows = []
     for (pol, F, C_name, w), b in best.items():
         att = "priced out" if b["run"] < 0 else label(runs, b["run"], b["variant"], b["stop"], b["B_need"])
         rows.append(dict(policy=pol, F_eth=F / 1e18, C_H=C_name, W_eth=w, delta_blocks=b["delta_blocks"], attack=att,
-                         variant=b["variant"], run=b["run"], B_h_gwei=runs.B_h[b["run"]] / 1e9 if b["run"] >= 0 else math.nan,
+                         variant=b["variant"], spam=b["spam"], run=b["run"], B_h_gwei=runs.B_h[b["run"]] / 1e9 if b["run"] >= 0 else math.nan,
                          stop_block=b["stop"]))
     return rows
 
@@ -261,6 +287,6 @@ def pre_activation(inp: Inputs, runs: Runs, p: Policy, tl: arrivals.Timeline, W_
     written as new slots under the state target (above it the base fee climbs for weeks)."""
     per_block = max(0, int((T_G - runs.S_ord) // p.gas.attacker_new.s))
     need = M_R * (tl.t_M - tl.t_A)
-    cost = p.gas.attacker_new.g * (runs.B0 + inp.tau_A_wei) + p.F_pre_wei
+    cost = p.gas.attacker_new.g * (runs.B0 + inp.tau_A_wei) + p.spam_fee[1]
     n = min(per_block * tl.t_A, W_wei // max(cost, 1))
     return dict(per_block_max=per_block, per_block_needed=need / tl.t_A, delta_blocks=max(0, n - need) / M_R)

@@ -1,9 +1,12 @@
 {
   "provenance": {
     "script": "scripts/s1a_pin_protocol.py",
-    "run_date": "2026-12-15",
-    "execution_specs_commit": "a8fb5d463ba3aee0d8df4f7838699997d0a04d60",
-    "execution_specs_branch": "origin/eips/bogota/eip-8483 (Amsterdam rules + EIP-8141 + EIP-8483 prototype)"
+    "run_date": "2026-12-16",
+    "execution_specs_commit": "9f2d1177cff72bd3ca6a82e2950bf7179889c688",
+    "execution_specs_branch": "ethereum/execution-specs#4183, jsign/8483 (Bogota rules + EIP-8483 for hegota-devnet-1)",
+    "sys_asm_commit": "bc5fa024efe8aa08387923604ddd988ad457782d",
+    "lean_xmss_commit": "681639474482cf4128fc6699243ff5d56a82d11b",
+    "eip": "ethereum/EIPs#12927 at 93d91e25ceee9477516b06cf3d06ea48c583279f"
   },
   "eip": {
     "number": 8483,
@@ -16,17 +19,21 @@
       "tail": 3,
       "queue_offset": 4
     },
+    "registration_bytes": 2394,
+    "consolidation_bytes": 128,
+    "storage_words": 5,
     "adversarial_analysis": "https://eips.ethereum.org/assets/eip-8483/adversarial-analysis"
   },
   "revisions": {
     "current": {
-      "commit": "b65a019600003b4dd7e8a4b39bc7961f7edecd95",
-      "date": "2026-12-14T17:10:40Z",
-      "calldata_bytes": 2064,
-      "storage_words": 6,
+      "source": "ethereum/sys-asm#62 at bc5fa024efe8aa08387923604ddd988ad457782d, vendored by ethereum/execution-specs at 9f2d1177cff72bd3ca6a82e2950bf7179889c688",
+      "eip": "ethereum/EIPs#12927 at 93d91e25ceee9477516b06cf3d06ea48c583279f",
+      "registration_bytes": 2394,
+      "consolidation_bytes": 128,
+      "storage_words": 5,
       "fees": "constant 0.0005 ETH fee before and after activation",
       "file": "inputs/contracts/validator_runtime_current.hex",
-      "keccak256": "0xccd85a35ee7431047af4fb0bc9bb92bb5b8de4f5896fa2244e6530e8af2c3127"
+      "keccak256": "0xcfccc3b453e8d438c30b6c0b9e209fe213a5fe7bbaa637c99a2c025d9278d8ea"
     },
     "dynamic_reference": {
       "commit": "c589aaac4f1efe01237401e7e0be517eda256ce3",
@@ -47,6 +54,13 @@
       "keccak256": "0x4a2bb019d77ab83051645c36a4899413def2c9851c757f4da95fcaffc87d049d"
     }
   },
+  "verifier": {
+    "address": "0x55a0529f56631235589839885be55f8a40f704f8",
+    "source": "ethereum/lean-xmss at 681639474482cf4128fc6699243ff5d56a82d11b",
+    "scheme": "leanXMSS n=20, h=32, w=4, v=80, T=160",
+    "file": "inputs/contracts/leanxmss_verifier_runtime.hex",
+    "keccak256": "0xbe4bd15338f144d69c6c101b759315ee9097619a6456b6e12d2ce58d33dd6625"
+  },
   "fork_rules": {
     "constants": {
       "COST_PER_STATE_BYTE": 1530,
@@ -60,9 +74,15 @@
       "TX_MAX_GAS_LIMIT": 16777216
     },
     "state_gas_per_new_slot": 97920,
-    "calldata_floor_2064": {
-      "with_value": 153096,
-      "without_value": 147096
+    "calldata_floor": {
+      "2394": {
+        "with_value": 174216,
+        "without_value": 168216
+      },
+      "128": {
+        "with_value": 29192,
+        "without_value": 23192
+      }
     },
     "rules": [
       "EIP-8037: execution gas and state gas each capped at the block gas limit; the base fee follows max of the two",

@@ -28,6 +28,7 @@ from ethereum.state import Account
 from ethereum.state_mpt import State, apply_changes_to_state, set_account, set_storage, store_code
 
 PREDEPLOY = fork.VALIDATOR_PQ_REGISTRATION_REQUEST_PREDEPLOY_ADDRESS
+VERIFIER = hex_to_address("0x55a0529f56631235589839885be55f8a40f704f8")  # standalone leanXMSS verifier the contract STATICCALLs
 CHAIN_ID = 1
 GAS_LIMIT_BLOCK = 200_000_000
 BASE_FEE = 7  # wei; irrelevant to gas amounts
@@ -51,6 +52,7 @@ class Chain:
     code: bytes
     storage: dict[int, int] = field(default_factory=dict)
     senders: dict[bytes, int] = field(default_factory=dict)  # tx data marker -> sender
+    verifier: bytes | None = None  # runtime code placed at VERIFIER (the current contract needs it)
     number: int = 1
 
     def __post_init__(self) -> None:
@@ -59,6 +61,8 @@ class Chain:
         set_account(self.state, PREDEPLOY, Account(nonce=Uint(1), balance=U256(0), code_hash=h))
         for k, v in self.storage.items():
             set_storage(self.state, PREDEPLOY, Bytes32(k.to_bytes(32, "big")), U256(v))
+        if self.verifier is not None:
+            set_account(self.state, VERIFIER, Account(nonce=Uint(1), balance=U256(0), code_hash=store_code(self.state, Bytes(self.verifier))))
         self.nonces: dict = {}
         self._new_block()
 

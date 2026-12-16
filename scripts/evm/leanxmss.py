@@ -1,4 +1,6 @@
-"""leanXMSS (n=18, h=32, w=4, v=72, T=147) as verified by the EIP-8483 contract.
+"""leanXMSS (n=18, h=32, w=4, v=72, T=147) as verified by the two older 2,014-byte EIP-8483 revisions
+that the dynamic-fee comparison is measured on. The current contract uses a different scheme
+(n=20, v=80, T=160, any leaf), signed with lean-xmss evm/xmss.py (scripts/sources.py).
 
 A line-by-line port of `LeanXmssReference.sol` from ethereum/leanxmss-evm-verifier at b7378cb,
 which follows leanVM `bindings-v0.23.0-beta.3`. It adds a signer for leaf 0 that builds a key
@@ -7,7 +9,7 @@ The verifier only checks that the path from leaf 0 reaches the root in the publi
 siblings never need to come from a real tree. That is what an attacker, or anyone who only
 ever signs at leaf 0, can do; it is also why the parameter and the last root bytes are free.
 
-Pure Python plus pycryptodome (keccak). Used by s1b_measure_gas.py and the tests.
+Pure Python plus pycryptodome (keccak). Used by pq_requests.py.
 """
 
 from __future__ import annotations

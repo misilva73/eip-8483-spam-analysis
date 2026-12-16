@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from eip8483 import arrivals  # noqa: E402
-from eip8483.answers import fee_interval, honest_cost, hours, md_table, misses  # noqa: E402
+from eip8483.answers import fee_interval, fmt_duration, fmt_hours, honest_cost, hours, md_table, misses  # noqa: E402
 from eip8483.constants import BLOCKS_PER_DAY, G, M_R, T_G  # noqa: E402
 from eip8483.inputs import POLICIES, load_inputs  # noqa: E402
 
@@ -29,6 +29,12 @@ RES, TAB, FIG = ROOT / "results", ROOT / "report" / "tables", ROOT / "report" / 
 LABEL = {"constant": "constant fee (EIP)", "gas_only": "gas only", "dynamic": "dynamic fee"}
 COLOR = {"constant": "#257de0", "gas_only": "#f47230", "dynamic": "#00b894"}  # categorical slots 1-3
 BUDGETS = [100, 500, 1000, 5000]
+# the consolidation scenarios (results/s3_consolidations.csv) next to the two policies they vary: label, colour, line style
+SCENARIOS = {"constant": ("constant fee (EIP)", COLOR["constant"], "-"),
+             "constant_no_consolidations": ("constant fee, no consolidations", COLOR["constant"], "--"),
+             "hybrid": ("fee on consolidations only", "#6a4ce2", "-"),
+             "gas_only": ("gas only", COLOR["gas_only"], "-"),
+             "gas_only_no_consolidations": ("gas only, no consolidations", COLOR["gas_only"], "--")}
 SMALL_FEE = 0.0001  # marked on fee_tradeoff.png: the small fee the report compares with the EIP's
 
 
@@ -83,12 +89,18 @@ def main() -> None:
     for p in POLICIES:
         g = inp.gas[p]
         for case, x in (("honest, before activation", g.honest_new), ("honest, after activation", g.honest_post),
-                        ("spam, new slots", g.attacker_new), ("spam over own records", g.attacker_own),
+                        ("honest consolidation, after activation", g.consolidation_post), ("spam, new slots", g.attacker_new), ("spam over own records", g.attacker_own),
                         ("spam over honest records", g.attacker_honest)):
             cap = lambda lim: min(lim // x.e if x.e else 10**9, lim // x.s if x.s else 10**9)  # noqa: E731
             rows.append({"policy": LABEL[p], "request": case, "gas paid": x.g, "execution gas": x.e, "state gas": x.s,
                          "per block at target": cap(T_G) if "spam" in case else np.nan,
                          "per full block": cap(G) if "spam" in case else np.nan})
+        r = inp.gas_reg_spam[p]
+        for case, x in (("spam registration, new slots", r.attacker_new), ("spam registration over own records", r.attacker_own),
+                        ("spam registration over honest records", r.attacker_honest)):
+            cap = lambda lim: min(lim // x.e, lim // x.s if x.s else 10**9)  # noqa: E731
+            rows.append({"policy": LABEL[p], "request": case, "gas paid": x.g, "execution gas": x.e, "state gas": x.s,
+                         "per block at target": cap(T_G), "per full block": cap(G)})
     write("gas.md", md_table(pd.DataFrame(rows), "{:,.0f}"))
 
     # exposure windows of the three policies
@@ -96,11 +108,11 @@ def main() -> None:
     t = c.pivot_table(index=["demand", "policy"], columns="W_eth", values="hours")[BUDGETS].reset_index()
     t["policy"] = t.policy.map(LABEL)
     t.columns = ["demand", "policy"] + [f"{w:,} ETH" for w in BUDGETS]
-    write("windows.md", md_table(t, "{:,.2g}"))
+    write("windows.md", md_table(t, fmt_hours))
     t = ref[(ref.demand == inp.demand_central)].pivot_table(index=["C_H", "policy"], columns="W_eth", values="hours")[BUDGETS].reset_index()
     t["policy"] = t.policy.map(LABEL)
     t.columns = ["C_H", "policy"] + [f"{w:,} ETH" for w in BUDGETS]
-    write("windows_by_CH.md", md_table(t, "{:,.2g}"))
+    write("windows_by_CH.md", md_table(t, fmt_hours))
     a = c[(c.demand == inp.demand_central)][["policy", "W_eth", "hours", "attack", "B_h_gwei"]].copy()
     a["policy"] = a.policy.map(LABEL)
     a["attack"] = a.attack.str.replace("junk", "spam")  # report wording; the model keeps its own labels
@@ -156,8 +168,9 @@ def main() -> None:
     t = s.pivot_table(index=["epsilon", "policy"], columns="W_eth", values="hours")[BUDGETS].reset_index()
     t["policy"] = t.policy.map(LABEL)
     t.columns = ["elasticity", "policy"] + [f"{w:,} ETH" for w in BUDGETS]
-    write("elasticity.md", md_table(t, "{:,.2g}"))
+    write("elasticity.md", md_table(t, fmt_hours))
     pre = pd.read_csv(RES / "s3_pre_activation.csv")
+    pre = pre[pre.policy.isin(POLICIES)].drop(columns="spam")
     pre["policy"] = pre.policy.map(LABEL)
     write("pre_activation.md", md_table(pre.rename(columns={"per_block_max": "spam per block under the state target",
                                                             "per_block_needed": "spam per block needed", "delta_blocks": "window (blocks)"})))
@@ -265,9 +278,65 @@ def main() -> None:
     fig.tight_layout()
     log_labels(fig)
     fig.savefig(FIG / "fee_tradeoff.png", dpi=150)
+    consolidations(ref, inp, share_pre)
     exposure_window_diagram(tl_c)
     attack_map(ref, inp)
     print(f"wrote tables to {TAB} and figures to {FIG}")
+
+
+def consolidations(ref: pd.DataFrame, inp, share_pre: float) -> None:
+    """Windows without consolidations and with a fee on consolidations only, next to the constant fee and gas-only,
+    and what honest validators pay in each case (central demand, no attack)."""
+    B0 = inp.demand_cases[inp.demand_central].B0_wei
+    price = (B0 + inp.tau_H_wei) / 1e18
+    rows = []
+    # scenario: (policy whose registration gas and fee apply, gas and fee of a consolidation; None = not accepted)
+    for p, (reg, cons) in {"constant": ("constant", ("constant", inp.F_eth)), "constant_no_consolidations": ("constant", None),
+                           "hybrid": ("gas_only", ("constant", inp.F_eth)), "gas_only": ("gas_only", ("gas_only", 0.0))}.items():
+        h = honest_cost(inp, reg, inp.F_eth, B0, share_pre)
+        c = np.nan if cons is None else inp.gas[cons[0]].consolidation_post.g * price + cons[1]
+        rows.append({"scenario": SCENARIOS[p][0], "registration before activation (ETH)": h["cost_pre_eth"],
+                     "registration after activation (ETH)": h["cost_post_eth"],
+                     f"all {inp.N_H:,} registrations (ETH)": inp.N_H * h["cost_avg_eth"],
+                     "consolidation after activation (ETH)": c})
+    write("consolidations_honest_cost.md", md_table(pd.DataFrame(rows), "{:,.3g}"))
+
+    alt = pd.read_csv(RES / "s3_consolidations.csv")
+    alt["hours"], alt["W_eth"] = hours(alt.delta_blocks), alt.W_eth.astype(int)
+    sc = pd.concat([ref[ref.policy.isin(["constant", "gas_only"])], alt])
+    sc = sc[sc.W_eth.isin(BUDGETS)].assign(scenario=lambda d: d.policy.map(lambda p: SCENARIOS[p][0]))
+    order = {SCENARIOS[p][0]: i for i, p in enumerate(SCENARIOS)}
+    for name, idx in (("consolidations.md", ["demand", "scenario"]), ("consolidations_by_CH.md", ["C_H", "scenario"])):
+        d = sc[sc.C_H == inp.C_H_central] if idx[0] == "demand" else sc[sc.demand == inp.demand_central]
+        t = d.pivot_table(index=idx, columns="W_eth", values="hours")[BUDGETS].reset_index()
+        t = t.sort_values([idx[0], "scenario"], key=lambda c: c.map(order) if c.name == "scenario" else c)
+        t.columns = idx + [f"{w:,} ETH" for w in BUDGETS]
+        write(name, md_table(t, fmt_duration))
+    a = sc[(sc.demand == inp.demand_central) & (sc.C_H == inp.C_H_central)].copy()
+    a["attack"] = a.attack.str.replace("junk", "spam")
+    a = a.sort_values(["scenario", "W_eth"], key=lambda c: c.map(order) if c.name == "scenario" else c)
+    write("consolidations_attacks.md", md_table(a[["scenario", "W_eth", "hours", "attack", "spam", "B_h_gwei"]].rename(
+        columns={"W_eth": "budget (ETH)", "spam": "spam request", "B_h_gwei": "held base fee (gwei)"}), "{:,.3g}"))
+
+    all_W = pd.concat([ref[ref.policy.isin(["constant", "gas_only"])], alt])
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4.4), sharey=True)
+    for ax, C in zip(axes, inp.C_H_eth):
+        for p, (lab, col, ls) in SCENARIOS.items():
+            if p == "gas_only_no_consolidations":  # coincides with the hybrid: free junk registrations set both
+                continue
+            c = all_W[(all_W.policy == p) & (all_W.C_H == C) & (all_W.demand == inp.demand_central)].sort_values("W_eth")
+            ax.plot(c.W_eth, c.hours, color=col, lw=2, ls=ls, label=lab)
+        for tn, tb in inp.targets_blocks.items():
+            ax.axhline(hours(tb), color="#999999", lw=0.8, ls=":")
+            ax.text(105, hours(tb) * 1.12, tn, color="#666666", fontsize=8)
+        ax.set(xscale="log", yscale="log", title=f"C_H = {inp.C_H_eth[C]:g} ETH", xlabel="attacker budget (ETH)")
+        style(ax)
+    axes[0].set_ylabel("exposure window (hours)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=4, frameon=False, fontsize=9)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    log_labels(fig)
+    fig.savefig(FIG / "consolidations.png", dpi=150)
 
 
 ATTACK = {"burst": ("B", "burst", "#f2a600"), "rebuild": ("R", "rebuild", "#6a4ce2"),

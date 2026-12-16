@@ -1,8 +1,8 @@
 """Protocol constants (MODEL.md section 7).
 
-EIP-8483 values from EIPs commit b65a019600003b4dd7e8a4b39bc7961f7edecd95 (2026-12-14). The
-dynamic-fee constants (T_R, D_R, F_MIN_WEI) are those of the earlier revision c589aaac, kept for
-the dynamic-fee comparison policy.
+EIP-8483 values from the hegota-devnet-1 contract (ethereum/sys-asm#62 at bc5fa024, implementing
+ethereum/EIPs#12927); CONTRACT names it in provenance blocks. The dynamic-fee constants (T_R, D_R, F_MIN_WEI) are those of the earlier
+revision c589aaac, kept for the dynamic-fee comparison policy.
 """
 
 WEI_PER_ETH = 10**18
@@ -19,9 +19,7 @@ D_B = 8  # base-fee max change denominator
 # EIP-8483 registration contract
 M_R = 1024  # requests dequeued per block after activation
 F_WEI = 500_000_000_000_000  # constant fee, before and after activation (0.0005 ETH)
-CALLDATA_BYTES = 2064
-STORAGE_WORDS_PER_REQUEST = 6
-EIPS_COMMIT = "b65a019600003b4dd7e8a4b39bc7961f7edecd95"
+CONTRACT = "ethereum/sys-asm#62 at bc5fa024 (ethereum/EIPs#12927)"
 
 # Dynamic-fee comparison policy (EIP-7002-style excess fee after activation)
 T_R = 512  # target requests per block

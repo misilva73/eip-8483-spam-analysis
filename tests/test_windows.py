@@ -71,3 +71,14 @@ def test_infinite_window_misses_everyone_after_deployment(inp):
     prof = next(p for p in inp.profiles if p["name"] == inp.profile_central)
     assert misses(math.inf, prof, tl, 1000) == pytest.approx(1000)
     assert misses(0, prof, tl, 1000) == 0
+
+
+def test_consolidation_scenarios(inp):
+    sc = {(p.name, p.spam): p for p in w.consolidation_scenarios(inp)}
+    reg, cons = sc[("hybrid", "registration")], sc[("hybrid", "consolidation")]
+    # honest validators pay gas-only gas and no fee; only the consolidation spam pays the fee
+    assert reg.F_wei == cons.F_wei == 0 and reg.spam_fee == (0, 0) and cons.spam_fee == (inp.F_wei, inp.F_wei)
+    assert reg.gas.honest_post == cons.gas.honest_post == inp.gas["gas_only"].honest_post
+    assert cons.gas.attacker_own == inp.gas["constant"].attacker_own
+    no = sc[("constant_no_consolidations", "registration")]
+    assert no.gas.attacker_own == inp.gas_reg_spam["constant"].attacker_own and no.spam_fee == (inp.F_wei, inp.F_wei)

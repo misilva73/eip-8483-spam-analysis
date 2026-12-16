@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pandas as pd
@@ -26,11 +26,12 @@ class Gas:
 
 @dataclass(frozen=True)
 class PolicyGas:
-    honest_new: Gas  # before activation: all queue words new
+    honest_new: Gas  # before activation: all five queue words new
     honest_post: Gas  # after activation, first in its block with the queue empty (the usual case)
-    attacker_new: Gas  # cheapest junk into empty slots (replayed through a relay contract)
+    attacker_new: Gas  # cheapest junk (a zero consolidation) into empty slots, replayed through a relay contract
     attacker_own: Gas  # junk over the attacker's own identical records
-    attacker_honest: Gas  # junk over honest records, target fields left zero
+    attacker_honest: Gas  # junk over honest registration records
+    consolidation_post: Gas  # honest consolidation, as honest_post (reported only)
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class DemandCase:
 @dataclass
 class Inputs:
     gas: dict[str, PolicyGas]
+    gas_reg_spam: dict[str, PolicyGas]  # as gas, with junk registrations as spam (scenario without consolidations)
     demand_cases: dict[str, DemandCase]
     demand_central: str
     P0_wei: float
@@ -80,7 +82,10 @@ def load_inputs(d: str | Path = INPUTS_DIR) -> Inputs:
     d = Path(d)
     pol = json.loads((d / "registration_gas.json").read_text())["policies"]
     gas = {p: PolicyGas(_gas(pol[p]["honest_new"]), _gas(pol[p]["honest_first_queue_empty"]), _gas(pol[p]["attacker_new"]),
-                        _gas(pol[p]["attacker_own"]), _gas(pol[p]["attacker_honest_no_target"])) for p in POLICIES}
+                        _gas(pol[p]["attacker_own"]), _gas(pol[p]["attacker_honest"]),
+                        _gas(pol[p]["consolidation_first_queue_empty"])) for p in POLICIES}
+    gas_reg = {p: replace(gas[p], attacker_new=_gas(pol[p]["attacker_reg_new"]), attacker_own=_gas(pol[p]["attacker_reg_own"]),
+                          attacker_honest=_gas(pol[p]["attacker_reg_honest"])) for p in POLICIES}
     anc = json.loads((d / "demand_anchors.json").read_text())
     sc = json.loads((d / "scenarios.json").read_text())
     dc = pd.read_csv(d / "demand_cases.csv").set_index("case")
@@ -88,7 +93,7 @@ def load_inputs(d: str | Path = INPUTS_DIR) -> Inputs:
               for n in sc["demand_cases"]}
     tls = {t["name"]: Timeline.from_dict(t) for t in sc["timelines"]}
     return Inputs(
-        gas=gas, demand_cases=demand, demand_central=sc["demand_central"], P0_wei=anc["P0_gwei"] * WEI_PER_GWEI,
+        gas=gas, gas_reg_spam=gas_reg, demand_cases=demand, demand_central=sc["demand_central"], P0_wei=anc["P0_gwei"] * WEI_PER_GWEI,
         r_min=anc["r_min"], r_max=anc["r_max"], tau_A_wei=round(anc["tau_A_gwei"] * WEI_PER_GWEI),
         tau_H_wei=round(anc["tau_H_gwei"] * WEI_PER_GWEI), budgets_eth=[float(x) for x in sc["budgets_eth"]],
         C_H_eth={k: float(v) for k, v in sc["C_H_eth"].items()}, C_H_central=sc["C_H_central"],

@@ -2,11 +2,11 @@
 
 ## 1. What the model is for
 
-EIP-8483 lets each validator register a post-quantum (PQ) key through a predeployed contract. The contract appends each request to a first-in, first-out (FIFO) queue. After activation the consensus layer dequeues at most $M_R = 1{,}024$ requests per block. The contract cannot tell a real validator's request from junk: the consensus layer discards invalid requests only after they have held a place in the queue. An attacker can therefore delay honest registrations with junk, or price honest validators out by raising the cost of registering. If the delay is long enough, validators miss the migration deadline.
+EIP-8483 lets each validator register a post-quantum (PQ) key through a predeployed contract. The contract appends each request to a first-in, first-out (FIFO) queue, which also takes consolidations: requests that name another validator to consolidate into and carry no PQ key. After activation the consensus layer dequeues at most $M_R = 1{,}024$ requests per block. The contract cannot tell a real validator's request from junk: the consensus layer discards invalid requests only after they have held a place in the queue. An attacker can therefore delay honest registrations with junk, or price honest validators out by raising the cost of registering. If the delay is long enough, validators miss the migration deadline.
 
 The model answers three questions:
 
-1. **Constant fee.** Under the EIP as specified (EIPs commit `b65a019`), how close to the deadline can an attacker with budget $W$ make registration unsafe, and with which attack?
+1. **Constant fee.** Under the contract planned for `hegota-devnet-1` (ethereum/sys-asm#62 at `bc5fa024`, implementing ethereum/EIPs#12927), how close to the deadline can an attacker with budget $W$ make registration unsafe, and with which attack?
 2. **Alternatives.** How do two other policies compare: charging only gas, and the dynamic post-activation fee of the earlier revision (`c589aaa`)?
 3. **Fee choice.** Which constant fee keeps the delay under a target, and what does it cost honest validators?
 
@@ -30,25 +30,25 @@ Time is counted in 12-second blocks. The contract is deployed at $t_D$, activate
 
 ### 3.1 Gas per registration
 
-Gas is measured by running the pinned bytecode in the execution-specs EVM (Glamsterdam rules: EIP-8037 execution and state budgets of $G = 200$M each with target $T_G = 100$M, 97,920 state gas per new slot, the EIP-7976 calldata floor of 64 gas per byte, EIP-7778 block accounting before refunds, and the EIP-7825 execution cap of 16,777,216 gas per transaction). Each request is 2,064 bytes and stored as 6 words.
+Gas is measured by running the pinned bytecode in the execution-specs EVM (Glamsterdam rules: EIP-8037 execution and state budgets of $G = 200$M each with target $T_G = 100$M, 97,920 state gas per new slot, the EIP-7976 calldata floor of 64 gas per byte, EIP-7778 block accounting before refunds, and the EIP-7825 execution cap of 16,777,216 gas per transaction). A registration is 2,394 bytes, and its proof of possession is checked by a `STATICCALL` to a standalone leanXMSS verifier (about 20,000 gas). A consolidation is 128 bytes and has no proof of possession. Both are stored as 5 words.
 
 Three facts about the contract shape every attack:
 
 - **Slots are reused.** Dequeued records are not cleared. When the queue empties, head and tail reset to 0, so the next requests overwrite old records and create no new state. Only past the **high-water mark** (the most records ever stored) does a request write new slots.
-- **Junk is cheap to store.** The cheapest junk that the contract accepts leaves four of its six words zero. In empty slots it costs 2 new slots; over an old record it costs only execution gas, and over the attacker's own identical record each write is a no-op.
-- **Replay batching.** A relay contract can hold one request and call the predeploy with it many times (396 per transaction under the execution cap). The calldata floor and the transaction base are then paid once per transaction, not per request.
+- **Junk needs no signature and is cheap to store.** The contract checks neither public key of a consolidation, only that `pq_data[0:32]` is zero, so the cheapest junk is a consolidation of 128 zero bytes. Only the word holding the sender is non-zero. In empty slots it costs 1 new slot; over an old record it costs only execution gas, and over the attacker's own identical record each write is a no-op.
+- **Replay batching.** A relay contract can hold one request and call the predeploy with it many times (767 per transaction under the execution cap). The transaction base and calldata floor are then paid once per transaction, not per request.
 
 The gas a junk request uses against the block's execution budget, $e$, at the constant fee:
 
 | Junk written over | $e$ (gas) | Per 100M (target) | Per 200M (full block) |
 | --- | ---: | ---: | ---: |
-| empty slots (past the high-water mark) | 62,166 + 195,840 state | 510 | 1,021 |
-| honest records (target fields left zero) | 92,166 | 1,084 | 2,169 |
-| the attacker's own records | 42,166 | 2,371 | 4,743 |
+| empty slots (past the high-water mark) | 31,823 + 97,920 state | 1,021 | 2,042 |
+| honest registration records | 71,823 | 1,392 | 2,784 |
+| the attacker's own records | 21,823 | 4,582 | 9,164 |
 
-Since $M_R \cdot 42{,}166 \approx 43$M is well below the 100M target, **the queue can grow while blocks stay at the gas target**: the attacker does not need to raise the base fee at all. Past the high-water mark, junk fits at most 1,021 per full block, below the 1,024 dequeued, so the queue cannot grow there.
+Since $M_R \cdot 21{,}823 \approx 22$M is well below the 100M target, **the queue can grow while blocks stay at the gas target**: the attacker does not need to raise the base fee at all. Past the high-water mark, junk fits at most 1,021 per block at the state target, below the 1,024 dequeued, so the queue cannot grow there without raising the base fee. A full block fits 2,042, but only during a burst.
 
-Gas-only uses the same bytecode with the fee removed; requests then send no value, which saves the CALL value cost (about 9,000 gas per replay). The dynamic-fee bytecode adds the fee computation (+12,546 gas honest, +546 per replay) and a per-block request-count slot. Honest gas after activation includes re-creating the tail slot (and the count slot under the dynamic fee), since a typical honest registration is alone in its block with the queue empty. All cases are in [inputs/registration_gas.json](inputs/registration_gas.json) and [report/tables/gas.md](report/tables/gas.md).
+Gas-only uses the same bytecode with the fee removed; requests then send no value, which saves the CALL value cost (about 9,000 gas per replay). A registration sent alone pays the EIP-7976 calldata floor of its 2,394 bytes (174,216 gas), which is above its execution gas. The dynamic-fee bytecode adds the fee computation (+12,546 gas honest, which stays under that floor, +546 per replay) and a per-block request-count slot. Honest gas after activation includes re-creating the tail slot (and the count slot under the dynamic fee), since a typical honest registration is alone in its block with the queue empty. All cases are in [inputs/registration_gas.json](inputs/registration_gas.json) and [report/tables/gas.md](report/tables/gas.md).
 
 ### 3.2 What honest validators will pay
 
@@ -93,10 +93,10 @@ $$\Delta(W) = \max_{B_h,\,\text{variant}}\ \max\{\Delta_t : C_t \le W\}.$$
 | Variant | Filler | $e$ | Fee per junk record $\phi$ | Most writes |
 | --- | --- | --- | --- | --- |
 | base | gas only, no registrations | — | — | — |
-| own | junk over the attacker's own records | 42,166 | $F$ + pre-spam $g_{\mathrm{new}}(B_0 + \tau_A) + F$ | pre-spam capacity |
-| honest | junk over honest records | 92,166 | $F$ | honest records written before activation |
+| own | junk over the attacker's own records | 21,823 | $F$ + pre-spam $g_{\mathrm{new}}(B_0 + \tau_A) + F$ | pre-spam capacity |
+| honest | junk over honest records | 71,823 | $F$ | honest records written before activation |
 
-The **own** variant needs the attacker's records in the queue first. It writes them before activation (**pre-spam**), as new-slot junk that pays the pre-activation fee, in the first queue positions. Each pre-spam record is then reused once during the attack. Pre-spam is capped by what fits under the state target before activation next to ordinary state gas: $\lfloor (T_G - S_{\mathrm{ord}})/195{,}840 \rfloor \times (t_A - t_D)$, about 184 per block over 30 days, or 40M records. Pushing more would raise the base fee before activation. The **honest** variant needs no pre-spam, but its writes stop at the honest pre-activation records ($N_H \times 50\% = 500{,}000$ in the central profile). After that, junk would write new slots, which cannot grow the queue.
+The **own** variant needs the attacker's records in the queue first. It writes them before activation (**pre-spam**), as new-slot junk that pays the pre-activation fee, in the first queue positions. Each pre-spam record is then reused once during the attack. Pre-spam is capped by what fits under the state target before activation next to ordinary state gas: $\lfloor (T_G - S_{\mathrm{ord}})/97{,}920 \rfloor \times (t_A - t_D)$, about 368 per block over 30 days, or 80M records. Pushing more would raise the base fee before activation. The **honest** variant needs no pre-spam, but its writes stop at the honest pre-activation records ($N_H \times 50\% = 500{,}000$ in the central profile). After that, junk would write new slots, which cannot grow the queue.
 
 ### 4.3 The dynamic fee
 
@@ -107,7 +107,14 @@ Under the dynamic fee, junk cannot be the hold filler: more than $T_R = 512$ req
 
 ### 4.4 Pre-activation backlog
 
-A backlog built before activation must still be in the queue at the deadline: $M_R(t_M - t_A)$ entries, written as new slots. At 184 per block under the state target, that is infeasible for every policy: 30/90-day timelines need 3,072 per block and 30/30 need 1,024. Pre-activation junk only matters as pre-spam for the own variant.
+A backlog built before activation must still be in the queue at the deadline: $M_R(t_M - t_A)$ entries, written as new slots. At 368 per block under the state target, that is infeasible for every policy: 30/90-day timelines need 3,072 per block and 30/30 need 1,024. Pre-activation junk only matters as pre-spam for the own variant.
+
+### 4.5 Consolidation scenarios
+
+Two alternatives to consolidations without a proof of possession, at the reference fee $F$ (`windows.consolidation_scenarios`, results in `results/s3_consolidations.csv`):
+
+- **No consolidations**, under the constant fee and gas-only. The cheapest spam is then a junk registration: zero BLS key, a leanXMSS key with zero parameter, zero VRF data and sweep threshold, signed once and replayed (the contract does not track used signatures). Its record has three non-zero words, two once the attacker grinds the key until `root[16:20]` is zero (about $2^{32}$ hashes). Step 1b measures the three-word request and subtracts the cost of one non-zero word, measured on consolidations: over the attacker's own records it costs 42,208 gas at the constant fee, and in empty slots it takes two new slots.
+- **Fee on consolidations only.** Registrations pay only gas (gas-only bytecode gas, no fee), consolidations pay $F$. Honest validators register at gas-only cost; the spam is either free junk registrations or zero consolidations that pay $F$, and the window is the larger of the two.
 
 ## 5. The block model
 
@@ -137,7 +144,7 @@ where $L$ is the demand level, $\epsilon$ the elasticity, $\pi_t$ the mean ordin
 
 | Parameter | Value | Source |
 | --- | --- | --- |
-| $M_R$, $F$ | 1,024 per block, 0.0005 ETH | EIP-8483 at `b65a019` |
+| $M_R$, $F$ | 1,024 per block, 0.0005 ETH | `hegota-devnet-1` contract (sys-asm#62 at `bc5fa024`) |
 | $T_R$, update fraction | 512, 17 | dynamic-fee revision `c589aaa` |
 | $G$, $T_G$ | 200M, 100M per budget | Glamsterdam |
 | Demand cases ($L$, $\epsilon$, $B_0$) | low (1, 0.2, floor), central (1.5, 0.2, 0.0021 gwei), high (2.5, 0.2, 0.37 gwei) | [inputs/demand_cases.csv](inputs/demand_cases.csv) |
@@ -154,12 +161,14 @@ Central values in bold.
 
 ## 8. Validation and limitations
 
-Checks: the gas cases agree with the EIP's own adversarial analysis to within 300 gas, and junk acceptance, rejection of corrupted junk and the gas-only bytecode are exercised on the EVM. The dynamic fee is checked against the contract's getter and system call. The queue recursion, the lockout formula and the window search are unit-tested. The block model's warm-up is checked against the simulator's settled values, and hold runs are checked to reach and hold their level.
+Checks: junk acceptance, the rejection of a bad signature, a short fee, a registration with the consolidation prefix and a registration without the verifier, and the gas-only bytecode are exercised on the EVM. The gas figures in the EIP text still describe the earlier 2,064-byte contract, so there is no external cross-check of the gas cases. The dynamic fee is checked against the contract's getter and system call. The queue recursion, the lockout formula and the window search are unit-tested. The block model's warm-up is checked against the simulator's settled values, and hold runs are checked to reach and hold their level.
 
 Limitations:
 
 - **The attacker searched is one family.** Ramp-and-hold with a fixed filler choice per run. Mixing variants (pre-spam part of the run, honest records for the rest) or changing the level mid-attack could do somewhat better, so the windows are lower bounds on what a determined attacker achieves.
-- **Pre-spam is capped at the state target.** An attacker willing to raise the base fee before activation can pre-spam more. This only binds for gas-only, whose windows are already long.
+- **Pre-spam is capped at the state target.** An attacker willing to raise the base fee before activation can pre-spam more. The cap sets gas-only's windows, which would be longer still without it.
+- **New-slot junk is not a filler.** Past the high-water mark a full block holds 2,042 junk records, more than the drain. The model leaves this out because the own and honest variants are cheaper wherever their caps do not bind.
+- **Honest consolidations are counted in $N_H$** and treated like registrations; they only differ in gas, which matters for honest cost alone.
 - **Positions are idealised.** The own variant assumes the attacker's records occupy the first queue positions. In practice, honest pre-activation registrations interleave with them (about 1%) and cost more to overwrite.
 - **$C_H$ is one value for all validators** and stays fixed as the deadline nears; it drives every lockout.
 - **One elasticity for both gas budgets**, and tip bands only approximate builder ordering.

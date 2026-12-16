@@ -1,153 +1,209 @@
 {
   "provenance": {
     "script": "scripts/s1b_measure_gas.py",
-    "run_date": "2026-12-15",
-    "execution_specs_commit": "a8fb5d463ba3aee0d8df4f7838699997d0a04d60",
-    "eip_commit": "b65a019600003b4dd7e8a4b39bc7961f7edecd95",
-    "bytecode_keccak256": "0xccd85a35ee7431047af4fb0bc9bb92bb5b8de4f5896fa2244e6530e8af2c3127"
+    "run_date": "2026-12-16",
+    "execution_specs_commit": "9f2d1177cff72bd3ca6a82e2950bf7179889c688",
+    "contract": "ethereum/sys-asm#62 at bc5fa024efe8aa08387923604ddd988ad457782d, vendored by ethereum/execution-specs at 9f2d1177cff72bd3ca6a82e2950bf7179889c688",
+    "bytecode_keccak256": "0xcfccc3b453e8d438c30b6c0b9e209fe213a5fe7bbaa637c99a2c025d9278d8ea",
+    "verifier_keccak256": "0xbe4bd15338f144d69c6c101b759315ee9097619a6456b6e12d2ce58d33dd6625"
   },
   "units": "g = gas the sender pays, s = state gas, e = gas counted against the block's execution budget (before refunds)",
   "cases": {
-    "honest_new": "honest request with a consolidation target, before activation: six new slots",
-    "honest": "honest request after activation, overwriting an older honest record",
+    "honest_new": "honest registration before activation: five new slots",
+    "honest": "honest registration after activation, overwriting an older honest record",
+    "honest_first_queue_empty": "honest registration alone in its block with the queue empty (re-creates the tail slot)",
+    "consolidation_first_queue_empty": "honest consolidation, as honest_first_queue_empty",
     "tail_extra": "extra for the first request of a block when the queue was empty at block start",
-    "attacker_new": "replayed junk into empty slots (before activation, or past the queue's high-water mark)",
+    "attacker_new": "replayed junk consolidation (128 zero bytes) into empty slots (before activation, or past the queue's high-water mark)",
     "attacker_own": "replayed junk over the attacker's own identical earlier records",
-    "attacker_honest": "replayed junk over honest records with a target",
-    "attacker_honest_no_target": "replayed junk over honest records without a target (sixth word zero)"
+    "attacker_honest": "replayed junk over honest registration records",
+    "attacker_reg_new": "as attacker_new, for junk registrations (zero keys, one signature replayed; scenario without consolidations)",
+    "attacker_reg_own": "as attacker_own, for junk registrations",
+    "attacker_reg_honest": "as attacker_honest, for junk registrations"
   },
   "policies": {
     "constant": {
       "honest_new": {
-        "g": 748393,
-        "s": 587520,
-        "e": 160873
+        "g": 648865,
+        "s": 489600,
+        "e": 174216
       },
       "honest": {
-        "g": 160873,
+        "g": 174216,
         "s": 0,
-        "e": 160873
+        "e": 174216
       },
       "honest_first_queue_empty": {
-        "g": 258793,
+        "g": 257185,
         "s": 97920,
-        "e": 160873
+        "e": 174216
+      },
+      "consolidation_first_queue_empty": {
+        "g": 197248,
+        "s": 97920,
+        "e": 99328
       },
       "attacker_new": {
-        "g": 258006.0,
-        "s": 195840.0,
-        "e": 62166.0,
-        "tx_overhead_e": 63474.0
+        "g": 129743.0,
+        "s": 97920.0,
+        "e": 31823.0,
+        "tx_overhead_e": 32592.0
       },
       "attacker_own": {
-        "g": 42166.0,
+        "g": 21823.0,
         "s": 0.0,
-        "e": 42166.0,
-        "tx_overhead_e": 63474.0
+        "e": 21823.0,
+        "tx_overhead_e": 32592.0
       },
       "attacker_honest": {
-        "g": 81732.8,
+        "g": 57458.4,
         "s": 0.0,
-        "e": 102166.0,
-        "tx_overhead_e": 63474.0
+        "e": 71823.0,
+        "tx_overhead_e": 32592.0
       },
-      "attacker_honest_no_target": {
-        "g": 73732.8,
+      "attacker_reg_new": {
+        "g": 258048.0,
+        "s": 195840.0,
+        "e": 62208.0,
+        "tx_overhead_e": 72268.0
+      },
+      "attacker_reg_own": {
+        "g": 42208.0,
         "s": 0.0,
-        "e": 92166.0,
-        "tx_overhead_e": 63474.0
+        "e": 42208.0,
+        "tx_overhead_e": 72268.0
+      },
+      "attacker_reg_honest": {
+        "g": 73766.4,
+        "s": 0.0,
+        "e": 92208.0,
+        "tx_overhead_e": 72268.0
       },
       "tail_extra": {
-        "g": 97920,
+        "g": 82969,
         "s": 97920,
         "e": 0
       }
     },
     "gas_only": {
       "honest_new": {
-        "g": 742393,
-        "s": 587520,
-        "e": 154873
+        "g": 642865,
+        "s": 489600,
+        "e": 168216
       },
       "honest": {
-        "g": 154873,
+        "g": 168216,
         "s": 0,
-        "e": 154873
+        "e": 168216
       },
       "honest_first_queue_empty": {
-        "g": 252793,
+        "g": 251185,
         "s": 97920,
-        "e": 154873
+        "e": 168216
+      },
+      "consolidation_first_queue_empty": {
+        "g": 191248,
+        "s": 97920,
+        "e": 93328
       },
       "attacker_new": {
-        "g": 249006.0,
-        "s": 195840.0,
-        "e": 53166.0,
-        "tx_overhead_e": 63474.0
+        "g": 120743.0,
+        "s": 97920.0,
+        "e": 22823.0,
+        "tx_overhead_e": 32592.0
       },
       "attacker_own": {
-        "g": 33166.0,
+        "g": 12823.0,
         "s": 0.0,
-        "e": 33166.0,
-        "tx_overhead_e": 63474.0
+        "e": 12823.0,
+        "tx_overhead_e": 32592.0
       },
       "attacker_honest": {
-        "g": 74532.8,
+        "g": 50258.4,
         "s": 0.0,
-        "e": 93166.0,
-        "tx_overhead_e": 63474.0
+        "e": 62823.0,
+        "tx_overhead_e": 32592.0
       },
-      "attacker_honest_no_target": {
-        "g": 66532.8,
+      "attacker_reg_new": {
+        "g": 249048.0,
+        "s": 195840.0,
+        "e": 53208.0,
+        "tx_overhead_e": 72268.0
+      },
+      "attacker_reg_own": {
+        "g": 33208.0,
         "s": 0.0,
-        "e": 83166.0,
-        "tx_overhead_e": 63474.0
+        "e": 33208.0,
+        "tx_overhead_e": 72268.0
+      },
+      "attacker_reg_honest": {
+        "g": 66566.4,
+        "s": 0.0,
+        "e": 83208.0,
+        "tx_overhead_e": 72268.0
       },
       "tail_extra": {
-        "g": 97920,
+        "g": 82969,
         "s": 97920,
         "e": 0
       }
     },
     "dynamic": {
       "honest_new": {
-        "g": 760939,
-        "s": 587520,
-        "e": 173419
+        "g": 661411,
+        "s": 489600,
+        "e": 174216
       },
       "honest": {
-        "g": 173419,
+        "g": 174216,
         "s": 0,
-        "e": 173419
+        "e": 174216
       },
       "honest_first_queue_empty": {
-        "g": 369259,
+        "g": 367651,
         "s": 195840,
-        "e": 173419
+        "e": 174216
+      },
+      "consolidation_first_queue_empty": {
+        "g": 307714,
+        "s": 195840,
+        "e": 111874
       },
       "attacker_new": {
-        "g": 258552.0,
-        "s": 195840.0,
-        "e": 62712.0,
-        "tx_overhead_e": 63474.0
+        "g": 130289.0,
+        "s": 97920.0,
+        "e": 32369.0,
+        "tx_overhead_e": 32592.0
       },
       "attacker_own": {
-        "g": 42712.0,
+        "g": 22369.0,
         "s": 0.0,
-        "e": 42712.0,
-        "tx_overhead_e": 63474.0
+        "e": 22369.0,
+        "tx_overhead_e": 32592.0
       },
       "attacker_honest": {
-        "g": 82278.8,
+        "g": 58004.4,
         "s": 0.0,
-        "e": 102712.0,
-        "tx_overhead_e": 63474.0
+        "e": 72369.0,
+        "tx_overhead_e": 32592.0
       },
-      "attacker_honest_no_target": {
-        "g": 74278.8,
+      "attacker_reg_new": {
+        "g": 258594.0,
+        "s": 195840.0,
+        "e": 62754.0,
+        "tx_overhead_e": 72268.0
+      },
+      "attacker_reg_own": {
+        "g": 42754.0,
         "s": 0.0,
-        "e": 92712.0,
-        "tx_overhead_e": 63474.0
+        "e": 42754.0,
+        "tx_overhead_e": 72268.0
+      },
+      "attacker_reg_honest": {
+        "g": 74312.4,
+        "s": 0.0,
+        "e": 92754.0,
+        "tx_overhead_e": 72268.0
       },
       "first_extra": {
         "g": 97920,
@@ -155,7 +211,7 @@
         "e": 0
       },
       "tail_extra": {
-        "g": 195840,
+        "g": 193435,
         "s": 195840,
         "e": 0
       }
@@ -168,15 +224,8 @@
     "note": "The dynamic-fee bytecode also re-creates its per-block request-count slot on the first registration of each block (one new slot), plus the tail when the queue was empty."
   },
   "replays_per_transaction": {
-    "n_max": 396,
+    "n_max": 767,
     "ok": true,
     "limit": "EIP-7825 execution cap of 16,777,216 gas per transaction"
-  },
-  "eip_text_check": {
-    "honest_new": 748421,
-    "first_queue_empty": 258821,
-    "attacker_new": 258066,
-    "attacker_own": 42226,
-    "attacker_honest": 81781
   }
 }

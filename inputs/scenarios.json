@@ -24,28 +24,28 @@
     "normal_registration_cost": {
       "rows": {
         "post_activation_queue_empty@reference": {
-          "gas": 258793,
+          "gas": 257185,
           "gas_price_gwei": 1.1,
-          "gas_eth": 0.0002846723000000001,
-          "total_with_0.0005_fee_eth": 0.0007846723
+          "gas_eth": 0.0002829035,
+          "total_with_0.0005_fee_eth": 0.0007829035
         },
         "post_activation_queue_empty@10x": {
-          "gas": 258793,
+          "gas": 257185,
           "gas_price_gwei": 11.0,
-          "gas_eth": 0.0028467230000000002,
-          "total_with_0.0005_fee_eth": 0.0033467230000000002
+          "gas_eth": 0.002829035,
+          "total_with_0.0005_fee_eth": 0.003329035
         },
         "pre_activation@reference": {
-          "gas": 748393,
+          "gas": 648865,
           "gas_price_gwei": 1.1,
-          "gas_eth": 0.0008232323000000001,
-          "total_with_0.0005_fee_eth": 0.0013232323000000002
+          "gas_eth": 0.0007137515,
+          "total_with_0.0005_fee_eth": 0.0012137515
         },
         "pre_activation@10x": {
-          "gas": 748393,
+          "gas": 648865,
           "gas_price_gwei": 11.0,
-          "gas_eth": 0.008232323,
-          "total_with_0.0005_fee_eth": 0.008732323
+          "gas_eth": 0.0071375150000000005,
+          "total_with_0.0005_fee_eth": 0.007637515000000001
         }
       },
       "sources": [
@@ -223,8 +223,8 @@
   },
   "provenance": {
     "script": "scripts/s2_scenarios.py",
-    "generated_utc": "2026-12-15T10:45:49Z",
-    "eip_commit": "b65a019600003b4dd7e8a4b39bc7961f7edecd95",
+    "generated_utc": "2026-12-16T10:02:47Z",
+    "contract": "ethereum/sys-asm#62 at bc5fa024 (ethereum/EIPs#12927)",
     "validators_snapshot": "inputs/validators.json, slot 15852928 (2026-12-12)",
     "sources": [
       "EIPS/eip-8483.md at EIPs commit 03b1c726 (Rationale, Security Considerations)",
