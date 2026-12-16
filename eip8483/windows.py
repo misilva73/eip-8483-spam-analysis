@@ -108,12 +108,12 @@ def policies(inp: Inputs, F_grid: bool = True) -> list[Policy]:
 
 
 def consolidation_scenarios(inp: Inputs) -> list[Policy]:
-    """Alternatives to consolidations without a proof of possession, at the reference fee F:
+    """Alternatives to consolidations without a proof of possession, at the fee F of the consolidation scenarios:
     - no consolidations, constant fee or gas-only: the cheapest spam is a junk registration;
     - hybrid: registrations pay only gas and consolidations pay F. Honest validators pay gas-only gas and no fee;
       the attacker spams with free junk registrations or paid zero consolidations, whichever delays more
       (two policies named "hybrid", so hold_windows keeps the better)."""
-    F, go, go_reg, con = inp.F_wei, inp.gas["gas_only"], inp.gas_reg_spam["gas_only"], inp.gas["constant"]
+    F, go, go_reg, con = inp.F_cons_wei, inp.gas["gas_only"], inp.gas_reg_spam["gas_only"], inp.gas["constant"]
     paid_cons = replace(go, attacker_new=con.attacker_new, attacker_own=con.attacker_own, attacker_honest=con.attacker_honest)
     return [Policy("constant_no_consolidations", inp.gas_reg_spam["constant"], F, F, True, "registration"),
             Policy("gas_only_no_consolidations", go_reg, 0, 0, True, "registration"),
