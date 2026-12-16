@@ -214,6 +214,7 @@
     0.07,
     0.1
   ],
+  "F_consolidation_scenarios_eth": 0.0002,
   "N_H": 1000000,
   "N_H_snapshot": 677699,
   "N_H_note": "Snapshot of 677,699 eligible validators (inputs/validators.json) rounded up to 1,000,000; N_H does not affect any exposure window.",
@@ -223,7 +224,7 @@
   },
   "provenance": {
     "script": "scripts/s2_scenarios.py",
-    "generated_utc": "2026-12-16T10:02:47Z",
+    "generated_utc": "2026-12-16T15:36:32Z",
     "contract": "ethereum/sys-asm#62 at bc5fa024 (ethereum/EIPs#12927)",
     "validators_snapshot": "inputs/validators.json, slot 15852928 (2026-12-12)",
     "sources": [

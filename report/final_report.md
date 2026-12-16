@@ -38,7 +38,7 @@ The table below shows the exposure windows for a validator spending limit of 0.0
 
 *Lines are central demand; shaded bands span the low and high demand cases. Dashed lines mark one hour, one day and one week.*
 
-Under the constant fee, a one-day target holds in every demand case and budget up to 5,000 ETH when validators will pay 0.02 or 0.2 ETH; the longest window is 11 hours, at low demand. With a 0.002 ETH spending limit, it holds up to about 1,000 ETH and fails beyond: 9.7 hours at 1,000 ETH and 49 hours at 5,000 ETH in the central case.
+Under the constant fee, a one-day target holds in every demand case and budget up to 5,000 ETH when validators will pay 0.02 or 0.2 ETH; the longest window is 11 hours, at low demand. With a 0.002 ETH spending limit, it holds up to 2,000 ETH in the central case (19.4 hours) and fails beyond: 29.1 hours at 3,000 ETH and 49 hours at 5,000 ETH. At high demand it already fails at 1,500 ETH (27.1 hours), so in every demand case it holds only up to about 1,000 ETH.
 
 **How many validators would miss the deadline?** An attacker gets the most out of an attack by timing it to end at the deadline. Then every validator that starts registering within the last exposure window misses the deadline. Validators that start earlier have time to wait the attack out.
 
@@ -76,62 +76,62 @@ The attacker combines them in three phases:
 
 - **Prepare, before activation.** Right after deployment, the attacker sends millions of copies of the zero consolidation. They fill the low queue positions with identical records. This is the costly phase: each copy creates one new storage slot and, under the constant fee, pays the fee.
 - **Wait, after activation.** The network drains these records over a few days and discards them as invalid, but they stay in storage. Near the deadline, honest validators register less than once per block on average, so the queue empties almost every block and new requests start again at position 0.
-- **Rebuild, near the deadline.** The attacker replays the same spam request many times per block. The requests fill the queue from position 0 upward, over the attacker's own identical records, so they cost almost nothing to store. The attacker does not need to hit exact positions, because every position in the prepared range holds the same record. Honest requests that land in that range are few (about 1%) and only make the attacker's writes slightly dearer.
+- **Rebuild, near the deadline.** The attacker replays the same spam request many times per block. The requests fill the queue from position 0 upward, over the attacker's own identical records, so they cost almost nothing to store. The attacker does not need to hit exact positions, because every position in the prepared range holds the same record. Honest requests that land in that range are few (under 1%) and only make the attacker's writes slightly dearer.
 
 Each spam request in the rebuild costs **22k gas** under the constant fee (13k under gas-only), compared with 72k over an honest validator's old record. Honest validators never get this saving, because their requests always differ from the record they overwrite. At the 100M gas target, a block holds about 4,580 of these spam requests, more than four times the 1,024 drained per block. The attacker can therefore grow the queue quickly while blocks stay at the target, without raising the base fee.
 
-Under gas-only the rebuild is limited only by how many records fit under the state target before activation, about 80 million. Under the constant fee, every reused record pays the fee twice, once when it is first written and once when it is reused. That is about 1 ETH for each block of queue growth, which makes the rebuild expensive but still the cheapest way to cause a long delay. Under the dynamic fee, more than 512 requests in a block multiply the fee by $e^{1/17}$ each, so the rebuild cannot run at all.
+Under gas-only the rebuild is limited only by how many records fit under the state target before activation, about 80 million. Gas-only's windows therefore depend on how long the contract is live before activation (see [Which assumptions matter most?](#which-assumptions-matter-most)). Under the constant fee, every reused record pays the fee twice, once when it is first written and once when it is reused. That is about 1 ETH for every thousand spam records, which makes the rebuild expensive but still the cheapest way to cause a long delay. Under the dynamic fee, more than 512 requests in a block multiply the fee by $e^{1/17}$ each, so the rebuild cannot run at all.
 
 ## What do consolidations cost?
 
-Consolidations make spam cheaper. Without them, the attacker's cheapest spam would be a junk registration instead of a zero consolidation.
+Consolidations make spam cheaper. Without them, the attacker's cheapest spam would be a registration instead of a zero consolidation.
 
-A junk registration needs a valid proof of possession, but they can stilll make it cheaper than an honest validator's registration:
+A spam registration needs a valid proof of possession, but they can still make it cheaper than an honest validator's registration:
 
 - The attacker creates one leanXMSS key of its own and signs one registration with it.
 - It then replays that same request as often as it likes. The contract never checks whether a signature has been used before.
 - It sets every field it can to zero. One field, the key's public root, cannot be zero, so the record keeps one more non-zero storage slot than a zero consolidation. (We assume the attacker also spends about 2³² hashes searching for a key whose root ends in four zero bytes; otherwise it would keep two more.)
 
-The junk registration is still about twice as expensive in gas as a zero consolidation:
+The spam registration is still about twice as expensive in gas as a zero consolidation:
 
 - Every replay calls the leanXMSS verifier to check the signature.
 - Each record has two non-zero storage slots instead of one, so it creates twice as much new state before activation.
 
-| | Zero consolidation | Junk registration |
+| | Zero consolidation | Spam registration |
 | --- | ---: | ---: |
 | Gas per spam request over the attacker's own records | 22k | 42k |
 | Spam requests per block under the state target before activation | 368 | 184 |
 
 [Gas measurements](tables/gas.md)
 
-We compare the contract with two alternatives, both at the same 0.0005 ETH fee:
+We compare the constant fee with two alternatives, all at a fee of 0.0002 ETH, the lowest fee that keeps the window under a day against 5,000 ETH at central demand ([Is 0.0005 ETH the right constant fee?](#is-00005-eth-the-right-constant-fee)):
 
-- **No consolidations.** The contract accepts only registrations, so all spam is junk registrations.
-- **Fee on consolidations only.** Registrations pay only gas, and consolidations pay 0.0005 ETH. The attacker spams with whichever request delays validators longer: free junk registrations or zero consolidations that pay the fee.
+- **No consolidations.** The contract accepts only registrations, so all spam must be registrations.
+- **Fee on consolidations only.** Registrations pay only gas, and consolidations pay 0.0002 ETH. The attacker spams with whichever request delays validators longer: free spam registrations or zero consolidations that pay the fee.
 
 The table shows the exposure windows at central demand for a validator spending limit of 0.02 ETH. [All demand cases](tables/consolidations.md) · [Other spending limits](tables/consolidations_by_CH.md) · [Attacks](tables/consolidations_attacks.md)
 
 | Scenario | 100 ETH | 500 ETH | 1,000 ETH | 5,000 ETH |
 | --- | ---: | ---: | ---: | ---: |
-| Constant fee (EIP) | 15min | 1h12min | 2h | 9h13min |
-| Constant fee, no consolidations | 11min | 39min | 1h2min | 4h8min |
+| Constant fee | 38min | 2h16min | 4h19min | 21h |
+| Constant fee, no consolidations | 25min | 52min | 1h33min | 6h58min |
 | Fee on consolidations only | 3h59min | 19h | 28h | 50h |
 | Gas only | 123h | 175h | 181h | 199h |
 
 ![Exposure window by attacker budget with and without consolidations, one panel per validator spending limit](figures/consolidations.png)
 
-*Central demand. Dotted lines mark one hour, one day and one week. The fee on consolidations only gives the same windows as gas-only without consolidations, since free junk registrations set both.*
+*Central demand. Dotted lines mark one hour, one day and one week. The fee on consolidations only gives the same windows as gas-only without consolidations, since free spam registrations set both.*
 
-- **Without consolidations, the constant fee's window roughly halves:** 1h2min against 2 hours at 1,000 ETH, and 4h8min against 9h13min at 5,000 ETH. Junk registrations double the gas of the rebuild, so from about 500 ETH the best attack becomes a lockout at about 76 gwei with spam queued behind it. The same holds at a 0.2 ETH spending limit (3h47min against 9h13min at 5,000 ETH) and in every demand case. At 0.002 ETH the lockout sets both windows, and consolidations make no difference.
-- **Charging the fee only on consolidations leaves the window much longer than charging it on every request.** The attacker simply spams with registrations instead, which then pay no fee. The window is 28 hours at 1,000 ETH and 50 hours at 5,000 ETH, so it misses a one-day target from between 700 and 1,000 ETH. At low demand it reaches 80 hours at 1,000 ETH. Only at high demand, where gas is dear, does it come close to the constant fee (1h25min at 1,000 ETH in both). It is still far better than gas-only, because junk registrations cost twice the gas of zero consolidations and fill twice the state before activation.
+- **Without consolidations, the constant fee's window falls by about two thirds at central demand:** 1h33min against 4h19min at 1,000 ETH, and 6h58min against 21 hours at 5,000 ETH. That is shorter than the EIP's contract at 0.0005 ETH (9h13min), for 300 ETH less across a million registrations. Spam registrations double the gas of the rebuild, which stays the best attack, now with spam registrations held at about 5–6 gwei. At 5,000 ETH the cut is about half at low demand (13 against 26 hours) and at high demand (4.5 against 10 hours). At a 0.2 ETH spending limit the windows are the same as at 0.02 ETH. At 0.002 ETH the lockout sets both windows (38 hours at 5,000 ETH), and consolidations make no difference.
+- **Charging the fee only on consolidations leaves the window much longer than charging it on every request.** The attacker simply spams with registrations instead, which then pay no fee. The window is 28 hours at 1,000 ETH and 50 hours at 5,000 ETH, so it misses a one-day target from between 700 and 1,000 ETH. At low demand it reaches 80 hours at 1,000 ETH. These windows do not depend on the fee, since the spam pays none. Only at high demand, where gas is dear, does the attacker turn to zero consolidations that pay the fee, and the window matches the constant fee (2h6min at 1,000 ETH in both). It is still far better than gas-only, because spam registrations cost twice the gas of zero consolidations and fill twice the state before activation.
 
-What honest validators pay differs too. Wherever a request pays the 0.0005 ETH fee, the fee makes up almost all of its cost:
+What honest validators pay differs too. Wherever a request pays the 0.0002 ETH fee, the fee makes up almost all of its cost:
 
 | Scenario | Registration, before activation | Registration, after activation | All 1,000,000 registrations | Consolidation |
 | --- | ---: | ---: | ---: | ---: |
-| Constant fee (EIP) | 0.00052 ETH | 0.00051 ETH | 512 ETH | 0.00051 ETH |
-| Constant fee, no consolidations | 0.00052 ETH | 0.00051 ETH | 512 ETH | not possible |
-| Fee on consolidations only | 0.000016 ETH | 0.0000064 ETH | 11 ETH | 0.00051 ETH |
+| Constant fee | 0.00022 ETH | 0.00021 ETH | 212 ETH | 0.00021 ETH |
+| Constant fee, no consolidations | 0.00022 ETH | 0.00021 ETH | 212 ETH | not possible |
+| Fee on consolidations only | 0.000016 ETH | 0.0000064 ETH | 11 ETH | 0.00021 ETH |
 | Gas only | 0.000016 ETH | 0.0000064 ETH | 11 ETH | 0.0000049 ETH |
 
 *Central demand, no attack. Gas is priced at the settled base fee plus a typical tip. The total assumes half of the validators register before activation. Consolidations are costed after activation. [Table](tables/consolidations_honest_cost.md)*
@@ -148,7 +148,7 @@ The dynamic fee blocks the rebuild, and its burst lasts a single block. However,
 
 *Central demand. The dashed line marks one day. The dynamic fee gives shorter windows unless validators will pay only 0.002 ETH, because only it rules out the rebuild.*
 
-The dynamic fee also costs validators less: about 260 ETH for a million registrations, against 510 ETH, because the fee falls to 1 wei after activation. Gas-only would cost about 11 ETH. [Honest costs](tables/honest_cost.md)
+The dynamic fee also costs validators less: about 260 ETH for a million registrations, against 512 ETH, because the fee falls to 1 wei after activation. Gas-only would cost about 11 ETH. [Honest costs](tables/honest_cost.md)
 
 ## Is 0.0005 ETH the right constant fee?
 
@@ -160,11 +160,11 @@ Raising the fee has two opposite effects. Every spam record pays the fee, so a h
 - **If validators will pay only 0.002 ETH, no fee meets a one-day target against 5,000 ETH.** The lockout dominates, and smaller fees help a little (38 hours at 0.00015 ETH against 49 hours).
 - **If validators will pay 0.2 ETH, larger fees help.** The window falls to 16 minutes at 0.03 ETH, because the rebuild then costs far more and the lockout is still expensive.
 
-Honest validators pay for this protection. Without an attack, a million registrations cost about 11 ETH in gas alone. Each 0.0001 ETH of fee adds about 100 ETH, so the EIP's 0.0005 ETH brings the total to about 510 ETH, and a fee of 0.002 ETH to about 2,000 ETH. The figure below plots each fee's window against this total cost. [Honest costs](tables/honest_cost.md)
+Honest validators pay for this protection. Without an attack, a million registrations cost about 11 ETH in gas alone. Each 0.0001 ETH of fee adds about 100 ETH, so the EIP's 0.0005 ETH brings the total to about 512 ETH, and a fee of 0.002 ETH to about 2,000 ETH. The figure below plots each fee's window against this total cost. [Cost by fee](tables/fee_cost.md) · [Honest costs](tables/honest_cost.md)
 
 ![Exposure window against the total paid by honest validators, one point per constant fee](figures/fee_tradeoff.png)
 
-*Central demand. Each point is one constant fee; the leftmost point is a zero fee, the circles mark the EIP's 0.0005 ETH and the squares 0.0001 ETH. Moving right, validators pay more. For a 0.02 ETH spending limit, the window stops shrinking at about 2,000 ETH of total cost; paying more makes it longer again.*
+*Central demand. Each point is one constant fee; the leftmost point is a zero fee, the circles mark the EIP's 0.0005 ETH and the squares 0.0002 ETH. Moving right, validators pay more. For a 0.02 ETH spending limit, the window stops shrinking at about 2,000 ETH of total cost; paying more makes it longer again.*
 
 ## Which assumptions matter most?
 
@@ -174,9 +174,11 @@ Honest validators pay for this protection. Without an attack, a million registra
 
 **Pre-spam capacity.** We cap pre-activation spam at the room left under the 100M state-gas target after ordinary users' state gas. In the central case that is about 368 records per block, or 80 million over the 30 days before activation, so the base fee does not rise. The attacker only pre-spams as many records as its attack will reuse, so the cap binds only for long rebuilds. It sets gas-only's windows: there the budget hardly matters, and a 1,000 ETH attacker spends only about 660 ETH. An attacker willing to raise the base fee before activation could pre-spam more and make gas-only's windows longer still.
 
+**Time between deployment and activation.** We assume 30 days. The pre-spam cap grows with this period. Where the cap sets gas-only's windows, a longer period would give longer windows and a shorter one shorter windows. The constant and dynamic fees would not be affected, because their attacker runs out of budget long before it runs out of prepared records.
+
 ## Model checks and scope
 
-- **Gas.** Measured on the `hegota-devnet-1` contract and the standalone leanXMSS verifier it calls, in the execution-specs EVM under Glamsterdam rules, with registrations signed by the lean-xmss reference signer. The EVM tests check that both kinds of request, and the junk registration of the scenario without consolidations, are accepted, and that a bad signature, a short fee, a registration with the consolidation prefix and a missing verifier are rejected. The gas figures in the EIP text still describe the earlier 2,064-byte contract, so there is no external cross-check yet.
+- **Gas.** Measured on the `hegota-devnet-1` contract and the standalone leanXMSS verifier it calls, in the execution-specs EVM under Glamsterdam rules, with registrations signed by the lean-xmss reference signer. The EVM tests check that both kinds of request, and the spam registration of the scenario without consolidations, are accepted, and that a bad signature, a short fee, a registration with the consolidation prefix and a missing verifier are rejected. The gas figures in the EIP text still describe the earlier 2,064-byte contract, so there is no external cross-check yet.
 - **Demand.** The block model's demand comes from our [Glamsterdam fee-market simulation](https://ethresear.ch/t/from-60m-to-200m-simulating-glamsterdam-s-fee-market/25957), and its settled state matches the simulator.
 - **Tests.** The queue recursion, lockout formula, window search and dynamic fee are unit-tested. The dynamic fee is checked against the contract.
 

@@ -98,6 +98,8 @@ $$\Delta(W) = \max_{B_h,\,\text{variant}}\ \max\{\Delta_t : C_t \le W\}.$$
 
 The **own** variant needs the attacker's records in the queue first. It writes them before activation (**pre-spam**), as new-slot junk that pays the pre-activation fee, in the first queue positions. Each pre-spam record is then reused once during the attack. Pre-spam is capped by what fits under the state target before activation next to ordinary state gas: $\lfloor (T_G - S_{\mathrm{ord}})/97{,}920 \rfloor \times (t_A - t_D)$, about 368 per block over 30 days, or 80M records. Pushing more would raise the base fee before activation. The **honest** variant needs no pre-spam, but its writes stop at the honest pre-activation records ($N_H \times 50\% = 500{,}000$ in the central profile). After that, junk would write new slots, which cannot grow the queue.
 
+Filling the pre-spam cap under the constant fee costs about 40,000 ETH in fees alone: $368 \times 7{,}200 \times 30 = 79{,}488{,}000$ records at $F = 0.0005$ ETH is 39,744 ETH. Each reused record pays the fee twice, once when it is prepared and once when it is reused (the $\phi$ of the own variant), so spam over the attacker's own records costs about $2 \times 0.0005 \times 1{,}000 = 1$ ETH in fees per thousand requests, plus gas.
+
 ### 4.3 The dynamic fee
 
 Under the dynamic fee, junk cannot be the hold filler: more than $T_R = 512$ requests in a block raise every later fee by $e^{1/17}$ each, so a rebuild above the drain would make each block's fees explode. The dynamic policy therefore has the **base** variant (a base-fee lockout) and two closed-form fee attacks:
@@ -109,9 +111,11 @@ Under the dynamic fee, junk cannot be the hold filler: more than $T_R = 512$ req
 
 A backlog built before activation must still be in the queue at the deadline: $M_R(t_M - t_A)$ entries, written as new slots. At 368 per block under the state target, that is infeasible for every policy: 30/90-day timelines need 3,072 per block and 30/30 need 1,024. Pre-activation junk only matters as pre-spam for the own variant.
 
+The pre-activation backlog drains within about 11 days of activation. At most it holds the pre-spam cap and the honest pre-activation records (`windows.region_caps`): $(79{,}488{,}000 + 500{,}000) / 1{,}024$ per block $/ 7{,}200$ blocks per day $\approx 10.9$ days. A validator that registers before activation is therefore processed within about 11 days of activation, and within $500{,}000/1{,}024 \approx 490$ blocks (under 2 hours) if there is no pre-spam.
+
 ### 4.5 Consolidation scenarios
 
-Two alternatives to consolidations without a proof of possession, at the reference fee $F$ (`windows.consolidation_scenarios`, results in `results/s3_consolidations.csv`):
+Two alternatives to consolidations without a proof of possession, at a fee $F = 0.0002$ ETH, the fee the report proposes, and compared with the constant fee at that fee (`windows.consolidation_scenarios`, results in `results/s3_consolidations.csv`):
 
 - **No consolidations**, under the constant fee and gas-only. The cheapest spam is then a junk registration: zero BLS key, a leanXMSS key with zero parameter, zero VRF data and sweep threshold, signed once and replayed (the contract does not track used signatures). Its record has three non-zero words, two once the attacker grinds the key until `root[16:20]` is zero (about $2^{32}$ hashes). Step 1b measures the three-word request and subtracts the cost of one non-zero word, measured on consolidations: over the attacker's own records it costs 42,208 gas at the constant fee, and in empty slots it takes two new slots.
 - **Fee on consolidations only.** Registrations pay only gas (gas-only bytecode gas, no fee), consolidations pay $F$. Honest validators register at gas-only cost; the spam is either free junk registrations or zero consolidations that pay $F$, and the window is the larger of the two.
@@ -136,7 +140,7 @@ where $L$ is the demand level, $\epsilon$ the elasticity, $\pi_t$ the mean ordin
 
 ## 6. From windows to answers
 
-- **Misses.** $N_H$ times the share of the arrival profile in the final $\Delta(W)$ blocks; an infinite window counts every validator registering after deployment.
+- **Misses.** $N_H$ times the share of the arrival profile in the final $\Delta(W)$ blocks; an infinite window counts every validator registering after deployment. Near the deadline honest validators register less than once per block: the central (uniform) profile spreads the 50% of $N_H$ registering after activation evenly over the 90 days to the deadline, $500{,}000 / (90 \times 7{,}200) \approx 0.77$ per block (`arrival_shares_in_last` in [inputs/scenarios.json](inputs/scenarios.json) rounds this to $10^{-6}$ of $N_H$ in the last block). The late-rush profile puts 10% in the last day, $100{,}000/7{,}200 \approx 14$ per block.
 - **Honest cost.** Gas at the settled base fee plus $\tau_H$, plus fees, weighted by the share registering before activation.
 - **Fee choice.** For each demand case, $C_H$, budget and target, the constant fees below $C_H$ with $\Delta(W; F) \le \Delta^*$, and the fee that minimises $\Delta$. A higher fee makes junk dearer but lowers $B_{\mathrm{need}}$, so the window is U-shaped in $F$.
 
@@ -169,7 +173,7 @@ Limitations:
 - **Pre-spam is capped at the state target.** An attacker willing to raise the base fee before activation can pre-spam more. The cap sets gas-only's windows, which would be longer still without it.
 - **New-slot junk is not a filler.** Past the high-water mark a full block holds 2,042 junk records, more than the drain. The model leaves this out because the own and honest variants are cheaper wherever their caps do not bind.
 - **Honest consolidations are counted in $N_H$** and treated like registrations; they only differ in gas, which matters for honest cost alone.
-- **Positions are idealised.** The own variant assumes the attacker's records occupy the first queue positions. In practice, honest pre-activation registrations interleave with them (about 1%) and cost more to overwrite.
+- **Positions are idealised.** The own variant assumes the attacker's records occupy the first queue positions. In practice, honest pre-activation registrations interleave with them (under 1%: 500,000 honest pre-activation records against the 79,488,000-record pre-spam cap, about 0.6%) and cost more to overwrite.
 - **$C_H$ is one value for all validators** and stays fixed as the deadline nears; it drives every lockout.
 - **One elasticity for both gas budgets**, and tip bands only approximate builder ordering.
 - **Honest registrations are not packed**; they are small next to a block.

@@ -1,13 +1,13 @@
 | scenario | budget (ETH) | hours | attack | spam request | held base fee (gwei) |
 | --- | --- | --- | --- | --- | --- |
-| constant fee (EIP) | 100 | 0.251 | rebuild (own) | consolidation | 0.0251 |
-| constant fee (EIP) | 500 | 1.2 | rebuild (own) | consolidation | 38.9 |
-| constant fee (EIP) | 1,000 | 2 | rebuild (own) | consolidation | 6.31 |
-| constant fee (EIP) | 5,000 | 9.21 | rebuild (own) | consolidation | 5.03 |
-| constant fee, no consolidations | 100 | 0.19 | burst (own) | registration | 0.251 |
-| constant fee, no consolidations | 500 | 0.654 | lockout + spam (own) | registration | 77.3 |
-| constant fee, no consolidations | 1,000 | 1.04 | lockout + spam (own) | registration | 75.8 |
-| constant fee, no consolidations | 5,000 | 4.14 | lockout + spam (own) | registration | 75.8 |
+| constant fee | 100 | 0.63 | burst (own) | consolidation | 1 |
+| constant fee | 500 | 2.26 | rebuild (own) | consolidation | 2.51 |
+| constant fee | 1,000 | 4.32 | rebuild (own) | consolidation | 2.51 |
+| constant fee | 5,000 | 20.8 | rebuild (own) | consolidation | 2.51 |
+| constant fee, no consolidations | 100 | 0.425 | burst (own) | registration | 19.4 |
+| constant fee, no consolidations | 500 | 0.869 | rebuild (own) | registration | 6.59 |
+| constant fee, no consolidations | 1,000 | 1.54 | rebuild (own) | registration | 5.81 |
+| constant fee, no consolidations | 5,000 | 6.97 | rebuild (own) | registration | 5.42 |
 | fee on consolidations only | 100 | 3.98 | rebuild (own) | registration | 0.398 |
 | fee on consolidations only | 500 | 19.2 | rebuild (own) | registration | 0.398 |
 | fee on consolidations only | 1,000 | 28.2 | rebuild (own) | registration | 0.631 |

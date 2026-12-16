@@ -63,11 +63,16 @@ class Inputs:
     profile_central: str
     F_eth: float
     F_grid_eth: list[float]
+    F_cons_eth: float  # fee of the consolidation scenarios
     N_H: int
 
     @property
     def F_wei(self) -> int:
         return eth_to_wei(self.F_eth)
+
+    @property
+    def F_cons_wei(self) -> int:
+        return eth_to_wei(self.F_cons_eth)
 
 
 def eth_to_wei(x: float) -> int:
@@ -100,4 +105,5 @@ def load_inputs(d: str | Path = INPUTS_DIR) -> Inputs:
         targets_blocks={k: int(v) for k, v in sc["lead_time_targets_blocks"].items()}, target_central=sc["lead_time_central"],
         timelines=tls, timeline_central=next(t["name"] for t in sc["timelines"] if t.get("central")),
         profiles=sc["arrival_profiles"], profile_central=sc["arrival_central"], F_eth=float(sc["F_const_reference_eth"]),
-        F_grid_eth=[float(x) for x in sc["F_const_grid_eth"]], N_H=int(sc["N_H"]))
+        F_grid_eth=[float(x) for x in sc["F_const_grid_eth"]],
+        F_cons_eth=float(sc["F_consolidation_scenarios_eth"]), N_H=int(sc["N_H"]))

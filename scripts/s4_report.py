@@ -30,12 +30,12 @@ LABEL = {"constant": "constant fee (EIP)", "gas_only": "gas only", "dynamic": "d
 COLOR = {"constant": "#257de0", "gas_only": "#f47230", "dynamic": "#00b894"}  # categorical slots 1-3
 BUDGETS = [100, 500, 1000, 5000]
 # the consolidation scenarios (results/s3_consolidations.csv) next to the two policies they vary: label, colour, line style
-SCENARIOS = {"constant": ("constant fee (EIP)", COLOR["constant"], "-"),
+SCENARIOS = {"constant": ("constant fee", COLOR["constant"], "-"),
              "constant_no_consolidations": ("constant fee, no consolidations", COLOR["constant"], "--"),
              "hybrid": ("fee on consolidations only", "#6a4ce2", "-"),
              "gas_only": ("gas only", COLOR["gas_only"], "-"),
              "gas_only_no_consolidations": ("gas only, no consolidations", COLOR["gas_only"], "--")}
-SMALL_FEE = 0.0001  # marked on fee_tradeoff.png: the small fee the report compares with the EIP's
+SMALL_FEE = 0.0002  # marked on fee_tradeoff.png: the small fee the report compares with the EIP's
 
 
 def write(name: str, text: str) -> None:
@@ -140,6 +140,12 @@ def main() -> None:
                          "after activation (ETH)": h["cost_post_eth"], f"all {inp.N_H:,} validators (ETH)": inp.N_H * h["cost_avg_eth"],
                          "of which fees (ETH)": inp.N_H * h["fee_avg_eth"]})
     write("honest_cost.md", md_table(pd.DataFrame(rows), "{:,.3g}"))
+    # total paid by all honest registrations at each constant fee, central demand (fee 0 is gas-only); also on fee_tradeoff.png
+    B0 = inp.demand_cases[inp.demand_central].B0_wei
+    paid = lambda F: inp.N_H * honest_cost(inp, "gas_only" if F == 0 else "constant", F, B0, share_pre)["cost_avg_eth"]  # noqa: E731
+    fc = pd.DataFrame({"fee (ETH)": inp.F_grid_eth, f"paid by {inp.N_H:,} honest registrations (ETH)": [paid(F) for F in inp.F_grid_eth]})
+    fc.to_csv(RES / "s4_fee_cost.csv", index=False)
+    write("fee_cost.md", md_table(fc, lambda v: plain(v) if v < 1 else f"{v:,.1f}"))  # fees below 1 ETH, totals above
 
     # which constant fee keeps the window under the target
     cf = win[~win.sensitivity & (win.policy == "constant")]
@@ -252,8 +258,6 @@ def main() -> None:
     fig.savefig(FIG / "constant_vs_dynamic.png", dpi=150)
 
     # what honest validators pay for the protection each constant fee buys
-    B0 = inp.demand_cases[inp.demand_central].B0_wei
-    paid = lambda F: inp.N_H * honest_cost(inp, "gas_only" if F == 0 else "constant", F, B0, share_pre)["cost_avg_eth"]  # noqa: E731
     shades = dict(zip(inp.C_H_eth, ("#84b9f3", "#257de0", "#0e3d7e")))  # one hue, light to dark with C_H
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.4), sharey=True)
     for ax, W in zip(axes, (1000, 5000)):
@@ -278,7 +282,7 @@ def main() -> None:
     fig.tight_layout()
     log_labels(fig)
     fig.savefig(FIG / "fee_tradeoff.png", dpi=150)
-    consolidations(ref, inp, share_pre)
+    consolidations(reference(win, inp.F_cons_eth), inp, share_pre)
     exposure_window_diagram(tl_c)
     attack_map(ref, inp)
     print(f"wrote tables to {TAB} and figures to {FIG}")
@@ -286,14 +290,15 @@ def main() -> None:
 
 def consolidations(ref: pd.DataFrame, inp, share_pre: float) -> None:
     """Windows without consolidations and with a fee on consolidations only, next to the constant fee and gas-only,
-    and what honest validators pay in each case (central demand, no attack)."""
+    all at the fee of the consolidation scenarios (ref holds the constant fee at that fee), and what honest validators
+    pay in each case (central demand, no attack)."""
     B0 = inp.demand_cases[inp.demand_central].B0_wei
     price = (B0 + inp.tau_H_wei) / 1e18
     rows = []
     # scenario: (policy whose registration gas and fee apply, gas and fee of a consolidation; None = not accepted)
-    for p, (reg, cons) in {"constant": ("constant", ("constant", inp.F_eth)), "constant_no_consolidations": ("constant", None),
-                           "hybrid": ("gas_only", ("constant", inp.F_eth)), "gas_only": ("gas_only", ("gas_only", 0.0))}.items():
-        h = honest_cost(inp, reg, inp.F_eth, B0, share_pre)
+    for p, (reg, cons) in {"constant": ("constant", ("constant", inp.F_cons_eth)), "constant_no_consolidations": ("constant", None),
+                           "hybrid": ("gas_only", ("constant", inp.F_cons_eth)), "gas_only": ("gas_only", ("gas_only", 0.0))}.items():
+        h = honest_cost(inp, reg, inp.F_cons_eth if reg == "constant" else 0.0, B0, share_pre)
         c = np.nan if cons is None else inp.gas[cons[0]].consolidation_post.g * price + cons[1]
         rows.append({"scenario": SCENARIOS[p][0], "registration before activation (ETH)": h["cost_pre_eth"],
                      "registration after activation (ETH)": h["cost_post_eth"],

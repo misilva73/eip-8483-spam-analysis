@@ -37,6 +37,8 @@ TIMELINES = [
     {"name": "30/30", "deploy_to_activation_days": 30, "activation_to_deadline_days": 30, "central": False},
 ]
 F_CONST_REF_ETH = F_WEI / WEI_PER_ETH  # 0.0005
+# fee of the consolidation scenarios (and the constant fee they are compared with): the fee the report proposes
+F_CONS_SCENARIOS_ETH = 0.0002
 N_H_CENTRAL = 1_000_000  # validators that must register: snapshot rounded up (see inputs/validators.json)
 # 0, then a 1-1.5-2-3-5-7 series per decade from 1e-5 to 0.1 ETH (contains 0.0005 exactly)
 F_CONST_GRID_ETH = [0.0] + [
@@ -254,7 +256,7 @@ def main() -> None:
     assert C_H_ETH["low"] >= 2 * post_ref, "C_H low should clearly exceed the normal registration cost"
     assert math.isclose(C_H_ETH["high"] / C_H_ETH["low"], 100)
     assert all(b in BUDGETS_ETH for b in (100, 500, 1000, 5000))
-    assert F_CONST_REF_ETH in F_CONST_GRID_ETH
+    assert F_CONST_REF_ETH in F_CONST_GRID_ETH and F_CONS_SCENARIOS_ETH in F_CONST_GRID_ETH
 
     # validate profiles and record the shares that matter
     shares = {}
@@ -283,6 +285,7 @@ def main() -> None:
         "arrival_shares_in_last": shares,
         "F_const_reference_eth": F_CONST_REF_ETH,
         "F_const_grid_eth": F_CONST_GRID_ETH,
+        "F_consolidation_scenarios_eth": F_CONS_SCENARIOS_ETH,
         # Central N_H is the snapshot rounded up to 1,000,000 (user decision, 2026-12-13): conservative,
         # and the figure the EIP's adversarial analysis uses. N_H scales misses and total honest fees only.
         "N_H": N_H_CENTRAL,
