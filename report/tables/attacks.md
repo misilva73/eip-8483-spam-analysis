@@ -1,38 +1,41 @@
-| policy | budget (ETH) | hours | attack | held base fee (gwei) |
+| policy | budget (ETH) | window (days) | attack | held base fee (gwei) |
 | --- | --- | --- | --- | --- |
-| gas only | 100 | 123 | rebuild (own) | 0.0631 |
-| gas only | 150 | 146 | rebuild (own) | 0.1 |
-| gas only | 200 | 160 | rebuild (own) | 0.159 |
-| gas only | 300 | 168 | rebuild (own) | 0.251 |
-| gas only | 500 | 175 | rebuild (own) | 0.398 |
-| gas only | 700 | 181 | rebuild (own) | 0.631 |
-| gas only | 1,000 | 181 | rebuild (own) | 0.631 |
-| gas only | 1,500 | 186 | rebuild (own) | 1 |
-| gas only | 2,000 | 192 | rebuild (own) | 1.92 |
-| gas only | 3,000 | 195 | rebuild (own) | 2.51 |
-| gas only | 4,000 | 198 | rebuild (own) | 3.87 |
-| gas only | 5,000 | 199 | rebuild (own) | 3.98 |
-| dynamic fee | 100 | 0.0367 | lockout | 54.4 |
-| dynamic fee | 150 | 0.0833 | lockout | 54.4 |
-| dynamic fee | 200 | 0.13 | lockout | 54.4 |
-| dynamic fee | 300 | 0.22 | lockout | 54.4 |
-| dynamic fee | 500 | 0.393 | lockout | 54.4 |
-| dynamic fee | 700 | 0.563 | lockout | 54.4 |
-| dynamic fee | 1,000 | 0.817 | lockout | 54.4 |
-| dynamic fee | 1,500 | 1.24 | lockout | 54.4 |
-| dynamic fee | 2,000 | 1.65 | lockout | 54.4 |
-| dynamic fee | 3,000 | 2.49 | lockout | 54.4 |
-| dynamic fee | 4,000 | 3.33 | lockout | 54.4 |
-| dynamic fee | 5,000 | 4.16 | lockout | 54.4 |
-| constant fee (EIP) | 100 | 0.251 | rebuild (own) | 0.0251 |
-| constant fee (EIP) | 150 | 0.378 | burst (own) | 0.1 |
-| constant fee (EIP) | 200 | 0.514 | burst (own) | 0.398 |
-| constant fee (EIP) | 300 | 0.77 | burst (own) | 2.51 |
-| constant fee (EIP) | 500 | 1.2 | rebuild (own) | 38.9 |
-| constant fee (EIP) | 700 | 1.48 | rebuild (own) | 7.7 |
-| constant fee (EIP) | 1,000 | 2 | rebuild (own) | 6.31 |
-| constant fee (EIP) | 1,500 | 2.9 | rebuild (own) | 5.42 |
-| constant fee (EIP) | 2,000 | 3.8 | rebuild (own) | 5.03 |
-| constant fee (EIP) | 3,000 | 5.61 | rebuild (own) | 5.03 |
-| constant fee (EIP) | 4,000 | 7.41 | rebuild (own) | 5.03 |
-| constant fee (EIP) | 5,000 | 9.21 | rebuild (own) | 5.03 |
+| gas only | 10,000 | 8.42 | rebuild (own) | 10 |
+| gas only | 15,000 | 8.54 | rebuild (own) | 10 |
+| gas only | 20,000 | 8.65 | rebuild (own) | 15.8 |
+| gas only | 30,000 | 8.73 | rebuild (own) | 25.1 |
+| gas only | 50,000 | 8.81 | rebuild (own) | 39.8 |
+| gas only | 70,000 | 8.88 | rebuild (own) | 63.1 |
+| gas only | 100,000 | 8.93 | rebuild (own) | 97.2 |
+| gas only | 150,000 | 8.95 | rebuild (own) | 119 |
+| gas only | 200,000 | 9 | rebuild (own) | 194 |
+| gas only | 300,000 | 10.8 | lockout + spam (own) | 239 |
+| gas only | 500,000 | 10.8 | lockout + spam (own) | 239 |
+| gas only | 700,000 | 10.8 | lockout + spam (own) | 239 |
+| gas only | 1,000,000 | 10.8 | lockout + spam (own) | 239 |
+| dynamic fee | 10,000 | 0.107 | lockout | 163 |
+| dynamic fee | 15,000 | 0.161 | lockout | 163 |
+| dynamic fee | 20,000 | 0.216 | lockout | 163 |
+| dynamic fee | 30,000 | 0.324 | lockout | 163 |
+| dynamic fee | 50,000 | 0.541 | lockout | 163 |
+| dynamic fee | 70,000 | 0.757 | lockout | 163 |
+| dynamic fee | 100,000 | 1.08 | lockout | 163 |
+| dynamic fee | 150,000 | 1.62 | lockout | 163 |
+| dynamic fee | 200,000 | 2.17 | lockout | 163 |
+| dynamic fee | 300,000 | 3.25 | lockout | 163 |
+| dynamic fee | 500,000 | 5.42 | lockout | 163 |
+| dynamic fee | 700,000 | 7.58 | lockout | 163 |
+| dynamic fee | 1,000,000 | 10.8 | lockout | 163 |
+| constant fee (EIP) | 10,000 | 0.76 | rebuild (own) | 3.98 |
+| constant fee (EIP) | 15,000 | 1.14 | rebuild (own) | 3.98 |
+| constant fee (EIP) | 20,000 | 1.51 | rebuild (own) | 3.98 |
+| constant fee (EIP) | 30,000 | 2.27 | rebuild (own) | 3.98 |
+| constant fee (EIP) | 50,000 | 3.77 | rebuild (own) | 3.98 |
+| constant fee (EIP) | 70,000 | 5.27 | rebuild (own) | 3.98 |
+| constant fee (EIP) | 100,000 | 6.96 | rebuild (own) | 10 |
+| constant fee (EIP) | 150,000 | 7.43 | rebuild (own) | 39.8 |
+| constant fee (EIP) | 200,000 | 7.54 | rebuild (own) | 63.1 |
+| constant fee (EIP) | 300,000 | 7.67 | rebuild (own) | 119 |
+| constant fee (EIP) | 500,000 | 10.8 | lockout + spam (own) | 231 |
+| constant fee (EIP) | 700,000 | 10.8 | lockout + spam (own) | 231 |
+| constant fee (EIP) | 1,000,000 | 10.8 | lockout + spam (own) | 231 |

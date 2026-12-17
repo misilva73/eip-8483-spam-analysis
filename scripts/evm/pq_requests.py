@@ -5,8 +5,7 @@ Current contract (ethereum/EIPs#12927, sys-asm#62):
   ++ proof of possession (2,264), signed at any leaf with lean-xmss evm/xmss.py;
 - consolidation: 128 bytes = BLS key (48) ++ 32 zero bytes ++ target BLS key (48), no proof of possession;
 - JUNK: the cheapest accepted request, a consolidation of 128 zero bytes. The contract checks neither key,
-  so its stored record has one non-zero word (the sender);
-- junk_registration: the cheapest registration, which is the cheapest spam if the contract took no consolidations.
+  so its stored record has one non-zero word (the sender).
 
 The 2,014-byte requests of the two older reference revisions (dynamic-fee comparison) use leanxmss.py.
 """
@@ -27,7 +26,6 @@ HONEST_BLS = bytes.fromhex(
     "96bcdc968f691e021764652be1115b0f48ad0e32ccf586f116916245cd209c119b4067bfe56d61748f709fd61939adf8"
 )
 JUNK = bytes(128)
-JUNK_ONE_MORE_WORD = bytes(80) + b"\x01" + bytes(47)  # as JUNK with the fourth stored word non-zero
 
 
 def _bls(seed: bytes) -> bytes:
@@ -45,27 +43,6 @@ def registration(seed: bytes, chain_id: int = 1, sweep_threshold: int = 2048) ->
     sig = X.sign(sk, leaf, msg)
     data = bls + pk + L.k256(b"vrf" + seed)[:32] + L.k256(b"vrf2" + seed)[:8] + sweep_threshold.to_bytes(2, "little") + sig
     assert len(data) == 2394 and X.verify(pk, msg, sig)
-    return data
-
-
-@cache
-def junk_registration(seed: bytes = b"junk", chain_id: int = 1) -> bytes:
-    """Cheapest registration (for a contract without consolidations): zero BLS key, zero leanXMSS parameter P,
-    zero VRF data and sweep threshold, signed once at leaf 0 and replayed. Its record has three non-zero words:
-    the sender, root[0:16] and root[16:20]; grinding the key until root[16:20] is zero (2^32 hashes) saves one."""
-    X, P, leaf = xmss_module(), bytes(20), 0
-    S = L.k256(b"junkxmss" + seed)
-    _, prf = X.keys(S, leaf, leaf)
-
-    def surrogate(z: int, j: int) -> bytes:
-        return X.secrets(P, S, 1, X.adrs(X.SURROGATE, 0, z, j))[0]
-
-    levels = X.merkle(P, leaf, [X.wots_pk(P, S, leaf)], X.H, surrogate)
-    root, bls = levels[X.H][0], bytes(48)
-    msg = L.k256(L.POP_DOMAIN + chain_id.to_bytes(32, "big") + bls + root + P) + bytes(8)
-    sig = X.sign((S, P, prf, root, leaf, leaf, levels, surrogate), leaf, msg)
-    data = bls + root + P + bytes(42) + sig
-    assert len(data) == 2394 and X.verify(root + P, msg, sig)
     return data
 
 

@@ -29,16 +29,20 @@ FIG = ROOT / "report" / "figures"
 
 # --- scenario choices --------------------------------------------------------------------------
 
-BUDGETS_ETH = [100, 150, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 4000, 5000]
-C_H_ETH = {"low": 0.002, "central": 0.02, "high": 0.2}
+# a 1-1.5-2-3-5-7 series per decade from 10,000 to 1,000,000 ETH
+BUDGETS_ETH = [10_000, 15_000, 20_000, 30_000, 50_000, 70_000, 100_000, 150_000, 200_000, 300_000, 500_000, 700_000, 1_000_000]
+C_H_ETH = {"low": 0.03, "central": 0.06, "high": 0.8}
+# the miss cost (lost_rewards_eth_by_balance in miss_cost()) each C_H stands for: balance, queue case
+C_H_MISS_COST = {"low": ("32_eth", "todays_queues"), "central": ("32_eth", "mass_reentry_20k"),
+                 "high": ("790_eth", "todays_queues")}
 LEAD_TIMES = {"1 hour": BLOCKS_PER_HOUR, "1 day": BLOCKS_PER_DAY, "1 week": 7 * BLOCKS_PER_DAY}
 TIMELINES = [
     {"name": "30/90", "deploy_to_activation_days": 30, "activation_to_deadline_days": 90, "central": True},
     {"name": "30/30", "deploy_to_activation_days": 30, "activation_to_deadline_days": 30, "central": False},
 ]
 F_CONST_REF_ETH = F_WEI / WEI_PER_ETH  # 0.0005
-# fee of the consolidation scenarios (and the constant fee they are compared with): the fee the report proposes
-F_CONS_SCENARIOS_ETH = 0.0002
+# deployment-to-activation periods (days) of the pre-registration sweep: one week to two months, at the largest budget
+PRE_REGISTRATION_DAYS = [7, 14, 21, 30, 45, 60]
 N_H_CENTRAL = 1_000_000  # validators that must register: snapshot rounded up (see inputs/validators.json)
 # 0, then a 1-1.5-2-3-5-7 series per decade from 1e-5 to 0.1 ETH (contains 0.0005 exactly)
 F_CONST_GRID_ETH = [0.0] + [
@@ -158,29 +162,21 @@ C_H_JUSTIFICATION = (
     "C_H is the most an honest validator pays for one registration before it waits instead. Missing the "
     "deadline means ejection at the migration fork (registration workstream report, Timeline; EIP-8483 itself "
     "leaves this to the migration fork). Ejection does not lose the stake, which goes to the withdrawal address, "
-    "but the validator loses rewards while it exits, withdraws and re-enters, and pays operational cost. For a "
-    "32 ETH validator at ~2.8% APR that is about 0.013 ETH with empty queues (~5 days out: withdrawal delay, "
+    "but the validator loses rewards while it exits, withdraws and re-enters, and pays operational cost. At "
+    "~2.8% APR a 32 ETH validator loses about 0.013 ETH with empty queues (~5 days out: withdrawal delay, "
     "withdrawal sweep, re-deposit), ~0.03 ETH with today's 7.9-day deposit queue (~13 days), and ~0.06 ETH if "
-    "20,000 ejected validators re-enter at once (~24 days); for the mean 0x02 validator (790 ETH) it is 25x more. "
-    "A rational validator facing a lockout it believes will last to the deadline should pay up to that miss "
-    "cost. In practice validators pay less: a price spike looks temporary, wallets and staking tooling cap fees "
-    "near normal levels, and many owners will not watch. Normal registration costs about 0.0008 ETH (260k gas "
-    "at 1.1 gwei plus the 0.0005 ETH fee; at Glamsterdam's settled prices, under 0.4 gwei, the gas part is "
-    "smaller still), or 0.0033 ETH at 10x that gas price. "
-    "LOW 0.002 ETH: about 2.5x the normal cost; inattentive owners and tooling whose fee cap sits near normal "
-    "prices. Pessimistic: makes the lockout cheapest. "
-    "CENTRAL 0.02 ETH: about 25x the normal cost, between the empty-queue and today's-queue miss cost of a "
-    "32 ETH validator; an informed solo or small operator that recognises the attack but "
-    "is not certain it will last. "
-    "HIGH 0.2 ETH: an attentive operator paying up to its miss cost: a 32 ETH validator facing mass re-entry "
-    "(0.06 ETH) plus operational cost, or a large 0x02 validator (790 ETH loses ~0.8 ETH with today's queues). "
-    "Large operators register many validators but each one is ejected separately, so the per-registration "
-    "willingness is the per-validator miss cost; they are also the most attentive, so they sit at the high end. "
-    "Bias: the lockout window scales roughly as 1/C_H, so low C_H overstates the window. A single C_H for all "
-    "validators also overstates misses for validators with higher C_H, and C_H is held fixed although it "
-    "should rise as the deadline nears and the lockout looks permanent; both make the lockout result "
-    "conservative (pessimistic). The ejection rule itself is TBD: if unregistered validators were instead left "
-    "with BLS keys exposed to a quantum attacker, the stake would be at risk and C_H would be far higher."
+    "20,000 ejected validators re-enter at once (~24 days); the mean 0x02 validator (790 ETH) loses 25x more. "
+    "Each C_H is one of these miss costs (lost_rewards_eth_by_balance): "
+    "LOW 0.03 ETH: a 32 ETH validator with today's queues. "
+    "CENTRAL 0.06 ETH: a 32 ETH validator under the queue stress of 20,000 ejected validators re-entering. "
+    "HIGH 0.8 ETH: the mean 0x02 validator (790 ETH) with today's queues. "
+    "Normal registration costs about 0.0008 ETH (260k gas at 1.1 gwei plus the 0.0005 ETH fee), far below all "
+    "three. The values assume a validator facing a lockout it believes will last to the deadline pays up to its "
+    "miss cost. Inattentive owners, and staking tooling whose fee cap sits near normal prices, would pay less, "
+    "which would make lockouts longer. A single C_H is used for every validator, and it is held fixed although it "
+    "should rise as the deadline nears and the lockout looks permanent. The ejection rule itself is still to be "
+    "decided: if unregistered validators were instead left with BLS keys exposed to a quantum attacker, the stake "
+    "would be at risk and C_H would be far higher."
 )
 
 
@@ -254,9 +250,11 @@ def main() -> None:
 
     post_ref = normal["rows"]["post_activation_queue_empty@reference"]["total_with_0.0005_fee_eth"]
     assert C_H_ETH["low"] >= 2 * post_ref, "C_H low should clearly exceed the normal registration cost"
-    assert math.isclose(C_H_ETH["high"] / C_H_ETH["low"], 100)
-    assert all(b in BUDGETS_ETH for b in (100, 500, 1000, 5000))
-    assert F_CONST_REF_ETH in F_CONST_GRID_ETH and F_CONS_SCENARIOS_ETH in F_CONST_GRID_ETH
+    for k, (bal, case) in C_H_MISS_COST.items():
+        assert math.isclose(C_H_ETH[k], mc["lost_rewards_eth_by_balance"][bal][case], rel_tol=0.15), k
+    assert all(b in BUDGETS_ETH for b in (10_000, 100_000, 500_000, 1_000_000))
+    assert F_CONST_REF_ETH in F_CONST_GRID_ETH
+    assert any(t["deploy_to_activation_days"] in PRE_REGISTRATION_DAYS for t in TIMELINES if t["central"])
 
     # validate profiles and record the shares that matter
     shares = {}
@@ -285,7 +283,7 @@ def main() -> None:
         "arrival_shares_in_last": shares,
         "F_const_reference_eth": F_CONST_REF_ETH,
         "F_const_grid_eth": F_CONST_GRID_ETH,
-        "F_consolidation_scenarios_eth": F_CONS_SCENARIOS_ETH,
+        "pre_registration_days": PRE_REGISTRATION_DAYS,
         # Central N_H is the snapshot rounded up to 1,000,000 (user decision, 2026-12-13): conservative,
         # and the figure the EIP's adversarial analysis uses. N_H scales misses and total honest fees only.
         "N_H": N_H_CENTRAL,

@@ -58,6 +58,22 @@ $$B_{\mathrm{need}} = \min\{B : g_h(B+\tau_H) + F > C_H\}.$$
 
 A higher fee lowers $B_{\mathrm{need}}$: the fee uses up part of what validators will pay.
 
+$C_H$ is the most an honest validator pays for one registration before it waits instead. A validator facing a lockout it believes will last to the deadline should pay up to what missing the deadline costs it. Missing the deadline means ejection at the migration fork (EIP-8483 leaves this to the migration fork). Ejection does not lose the stake, which goes to the withdrawal address, but the validator earns no rewards while it exits, withdraws and re-enters. The downtime is the withdrawal delay (256 epochs, 1.1 days), the mean wait for the withdrawal sweep (half of 677,699 validators at 16 per payload, 2.9 days) and about 1 day to process the re-deposit: 5.1 days with empty queues. Today's pending-deposit queue (7.9 days) makes it 12.9 days, and 20,000 ejected 32 ETH validators re-depositing at once through the churn of 256 ETH per epoch add 11.1 days more, 24 days. At an assumed 2.8% APR (2.5% consensus issuance plus 0.3% tips and MEV), each $C_H$ is one of these lost rewards:
+
+| $C_H$ | Miss cost it represents | Downtime | Lost rewards |
+| --- | --- | ---: | ---: |
+| low, 0.03 ETH | a 32 ETH validator, today's queues | 12.9 days | 0.0317 ETH |
+| central, 0.06 ETH | a 32 ETH validator, 20,000 ejected validators re-entering | 24 days | 0.059 ETH |
+| high, 0.8 ETH | the mean 0x02 validator (790 ETH), today's queues | 12.9 days | 0.783 ETH |
+
+All three are far above a normal registration, about 0.0008 ETH (257,185 gas at 1.1 gwei plus the 0.0005 ETH fee). The lost rewards leave out operational cost, re-deposit gas and any inactivity penalty while waiting to exit. Caveats:
+
+- **One $C_H$ for every validator**, held fixed although it should rise as the deadline nears and the lockout looks permanent.
+- **Validators may pay less.** Inattentive owners, and staking tooling whose fee cap sits near normal prices, would give up at a lower price, so lockouts would be longer.
+- **The ejection rule is undecided.** If unregistered validators were instead left with BLS keys exposed to a quantum attacker, the stake would be at risk and $C_H$ would be far higher.
+
+The miss costs are computed in `miss_cost()` in [scripts/s2_scenarios.py](scripts/s2_scenarios.py) and stored under `C_H_evidence.miss_cost` in [inputs/scenarios.json](inputs/scenarios.json), with the reasoning in `C_H_JUSTIFICATION` (written to `C_H_justification`).
+
 ## 4. The attacks
 
 ### 4.1 One family: ramp and hold
@@ -70,7 +86,7 @@ Every block-space attack is a path of the base fee. The attacker fills blocks to
 
 A lockout can also use junk as its filler, so the queue keeps growing during the lockout (**lockout + junk**).
 
-The block model (Section 5) is run once per demand case and hold level $B_h$ (61 log-spaced levels from $10^{-8}$ to $10^4$ gwei, plus the exact $B_{\mathrm{need}}$ of every policy and $C_H$). Each run gives the base fee $B_t$ and attacker gas $\gamma_t$ per block. It runs until the gas per block is stationary and is then extended with its stationary values up to 30 days, the shortest activation-to-deadline period considered. Policies, fees and $C_H$ are applied afterwards, because the attacker's gas does not depend on what it buys.
+The block model (Section 5) is run once per demand case and hold level $B_h$ (61 log-spaced levels from $10^{-8}$ to $10^4$ gwei, plus the exact $B_{\mathrm{need}}$ of every policy and $C_H$). Each run gives the base fee $B_t$ and attacker gas $\gamma_t$ per block. It runs until the gas per block is stationary and is then extended with its stationary values up to the horizon $\Delta_{\max}$, the longest activation-to-deadline period over the timelines (90 days, `Inputs.horizon_blocks`). No attack is longer than $\Delta_{\max}$, since an attack starts after activation. Policies, fees and $C_H$ are applied afterwards, because the attacker's gas does not depend on what it buys.
 
 ### 4.2 From a run to a window
 
@@ -84,9 +100,11 @@ where $\tau_A$ is the attacker's tip and $\phi$ the fee per junk record. The del
 
 $$\Delta_t = \begin{cases} q_t / M_R & B_t < B_{\mathrm{need}},\\ (t - t_{\mathrm{lock}}) + \max(k_t,\, q_t/M_R) & B_t \ge B_{\mathrm{need}},\end{cases} \qquad k_t = \left\lceil \frac{\ln(B_t/B_{\mathrm{need}})}{\ln(8/7)} \right\rceil,$$
 
-where $t_{\mathrm{lock}}$ is when the lockout began and $k_t$ is how long the base fee takes to fall back below $B_{\mathrm{need}}$ after the attacker stops (at most 12.5% per block). The window is the best stopping point the budget allows, maximised over hold levels and variants:
+where $t_{\mathrm{lock}}$ is when the lockout began and $k_t$ is how long the base fee takes to fall back below $B_{\mathrm{need}}$ after the attacker stops (at most 12.5% per block). The window is the best stopping point the budget allows, maximised over hold levels and variants and capped at the horizon:
 
-$$\Delta(W) = \max_{B_h,\,\text{variant}}\ \max\{\Delta_t : C_t \le W\}.$$
+$$\Delta(W) = \min\Bigl(\Delta_{\max},\ \max_{B_h,\,\text{variant}}\ \max\{\Delta_t : C_t \le W\}\Bigr).$$
+
+A window at the cap is an attack that lasts the whole activation-to-deadline period. An infinite window is kept only for honest validators priced out without an attack, where a registration at the settled base fee $B_0$ already costs more than $C_H$ ($B_{\mathrm{need}} \le B_0$; in the fee grid, constant fees close to or above $C_H$). In the results no window reaches the cap; the longest finite one is 68 days (1,000,000 ETH against a constant fee just below $C_H$).
 
 **Where the junk is written** decides its gas. The tail pointer advances with every write since the queue last emptied, not with the queue length, so a slow rebuild runs through many slots. Three variants:
 
@@ -107,18 +125,19 @@ Under the dynamic fee, junk cannot be the hold filler: more than $T_R = 512$ req
 - **Dynamic-fee burst**: one block of as much junk as the budget buys over honest records. The window is the larger of the queue left and the blocks until the excess decays below the level that prices out honest validators. It is under a handful of blocks at every budget.
 - **Dynamic-fee lockout**: raise the excess until the fee prices out honest validators, then hold it with exactly $T_R$ junk requests per block over the attacker's own records (each paying the held fee, about $C_H$).
 
+Both are capped at the horizon $\Delta_{\max}$ like the block-model windows; the lockout is infinite only if the fee at zero excess already prices honest validators out.
+
 ### 4.4 Pre-activation backlog
 
 A backlog built before activation must still be in the queue at the deadline: $M_R(t_M - t_A)$ entries, written as new slots. At 368 per block under the state target, that is infeasible for every policy: 30/90-day timelines need 3,072 per block and 30/30 need 1,024. Pre-activation junk only matters as pre-spam for the own variant.
 
 The pre-activation backlog drains within about 11 days of activation. At most it holds the pre-spam cap and the honest pre-activation records (`windows.region_caps`): $(79{,}488{,}000 + 500{,}000) / 1{,}024$ per block $/ 7{,}200$ blocks per day $\approx 10.9$ days. A validator that registers before activation is therefore processed within about 11 days of activation, and within $500{,}000/1{,}024 \approx 490$ blocks (under 2 hours) if there is no pre-spam.
 
-### 4.5 Consolidation scenarios
+### 4.5 Time from deployment to activation
 
-Two alternatives to consolidations without a proof of possession, at a fee $F = 0.0002$ ETH, the fee the report proposes, and compared with the constant fee at that fee (`windows.consolidation_scenarios`, results in `results/s3_consolidations.csv`):
+The pre-spam cap is $\lfloor (T_G - S_{\mathrm{ord}})/97{,}920 \rfloor \times (t_A - t_D)$, so it grows in proportion to the time the contract is live before activation: about 2.65M records, or 8.6 hours of drain at $M_R$, per day at central demand. Nothing else in the window search depends on that period: the block-model runs do not, the horizon $\Delta_{\max}$ is the activation-to-deadline period, and the honest pre-activation records are 50% of $N_H$ under the central (uniform) profile whatever $t_A - t_D$. The sweep (`windows.with_pre_registration`, results in `results/s3_pre_registration.csv`) reruns the window search on the same runs for the three reference policies, every demand case and $C_H$, at $W = 1{,}000{,}000$ ETH, with $t_A - t_D$ from 7 to 60 days and the 90 days from activation to the deadline unchanged.
 
-- **No consolidations**, under the constant fee and gas-only. The cheapest spam is then a junk registration: zero BLS key, a leanXMSS key with zero parameter, zero VRF data and sweep threshold, signed once and replayed (the contract does not track used signatures). Its record has three non-zero words, two once the attacker grinds the key until `root[16:20]` is zero (about $2^{32}$ hashes). Step 1b measures the three-word request and subtracts the cost of one non-zero word, measured on consolidations: over the attacker's own records it costs 42,208 gas at the constant fee, and in empty slots it takes two new slots.
-- **Fee on consolidations only.** Registrations pay only gas (gas-only bytecode gas, no fee), consolidations pay $F$. Honest validators register at gas-only cost; the spam is either free junk registrations or zero consolidations that pay $F$, and the window is the larger of the two.
+The window follows the cap wherever the own variant sets it: at the central $C_H$ and central demand the constant fee and gas-only give about 7.5 days from 7 to 21 days (the lockout with junk over honest records, which needs no pre-spam, sets them), then 10.8, 16.2 and 21.5 days at 30, 45 and 60 days. At $C_H = 0.8$ ETH the constant fee goes from 2.0 to 15.6 days over the range. The dynamic fee does not use pre-spam as filler and is unchanged. The pre-activation backlog stays infeasible over the range: at 60 days it needs $1{,}024 \times 90/60 = 1{,}536$ junk entries per block against 368.
 
 ## 5. The block model
 
@@ -140,7 +159,7 @@ where $L$ is the demand level, $\epsilon$ the elasticity, $\pi_t$ the mean ordin
 
 ## 6. From windows to answers
 
-- **Misses.** $N_H$ times the share of the arrival profile in the final $\Delta(W)$ blocks; an infinite window counts every validator registering after deployment. Near the deadline honest validators register less than once per block: the central (uniform) profile spreads the 50% of $N_H$ registering after activation evenly over the 90 days to the deadline, $500{,}000 / (90 \times 7{,}200) \approx 0.77$ per block (`arrival_shares_in_last` in [inputs/scenarios.json](inputs/scenarios.json) rounds this to $10^{-6}$ of $N_H$ in the last block). The late-rush profile puts 10% in the last day, $100{,}000/7{,}200 \approx 14$ per block.
+- **Misses.** $N_H$ times the share of the arrival profile in the final $\Delta(W)$ blocks. A finite window reaches back at most to activation, since the attack runs after it ($\Delta(W)$ is clipped at the timeline's $t_M - t_A$); an infinite window counts every validator registering after deployment. Near the deadline honest validators register less than once per block: the central (uniform) profile spreads the 50% of $N_H$ registering after activation evenly over the 90 days to the deadline, $500{,}000 / (90 \times 7{,}200) \approx 0.77$ per block (`arrival_shares_in_last` in [inputs/scenarios.json](inputs/scenarios.json) rounds this to $10^{-6}$ of $N_H$ in the last block). The late-rush profile puts 10% in the last day, $100{,}000/7{,}200 \approx 14$ per block.
 - **Honest cost.** Gas at the settled base fee plus $\tau_H$, plus fees, weighted by the share registering before activation.
 - **Fee choice.** For each demand case, $C_H$, budget and target, the constant fees below $C_H$ with $\Delta(W; F) \le \Delta^*$, and the fee that minimises $\Delta$. A higher fee makes junk dearer but lowers $B_{\mathrm{need}}$, so the window is U-shaped in $F$.
 
@@ -154,10 +173,11 @@ where $L$ is the demand level, $\epsilon$ the elasticity, $\pi_t$ the mean ordin
 | Demand cases ($L$, $\epsilon$, $B_0$) | low (1, 0.2, floor), central (1.5, 0.2, 0.0021 gwei), high (2.5, 0.2, 0.37 gwei) | [inputs/demand_cases.csv](inputs/demand_cases.csv) |
 | Elasticity sensitivity | 0.1, 0.5, 1.0 (central demand) | assumption |
 | $\tau_A$, $\tau_H$ | 0.00023 gwei, 0.023 gwei | Glamsterdam tip distribution |
-| $C_H$ | 0.002 / **0.02** / 0.2 ETH | [inputs/scenarios.json](inputs/scenarios.json) (justification there) |
-| Budgets $W$ | 100 to 5,000 ETH | scenarios |
+| $C_H$ | 0.03 / **0.06** / 0.8 ETH | miss costs (Section 3.2), [inputs/scenarios.json](inputs/scenarios.json) (`C_H_evidence`, justification there) |
+| Budgets $W$ | 10,000 to 1,000,000 ETH (13 values, 1-1.5-2-3-5-7 per decade) | scenarios |
 | Targets $\Delta^*$ | 1 hour, **1 day**, 1 week | scenarios |
 | Timelines | **30/90**, 30/30 days (deployment→activation→deadline) | scenarios |
+| Deployment to activation, sweep | 7, 14, 21, **30**, 45, 60 days (30/90 otherwise, 1,000,000 ETH, reference policies) | scenarios |
 | Arrival profiles | **uniform** (half before activation), late rush | scenarios |
 | $N_H$ | 1,000,000 | 677,699 eligible validators, rounded up |
 
@@ -170,11 +190,11 @@ Checks: junk acceptance, the rejection of a bad signature, a short fee, a regist
 Limitations:
 
 - **The attacker searched is one family.** Ramp-and-hold with a fixed filler choice per run. Mixing variants (pre-spam part of the run, honest records for the rest) or changing the level mid-attack could do somewhat better, so the windows are lower bounds on what a determined attacker achieves.
-- **Pre-spam is capped at the state target.** An attacker willing to raise the base fee before activation can pre-spam more. The cap sets gas-only's windows, which would be longer still without it.
+- **Pre-spam is capped at the state target.** An attacker willing to raise the base fee before activation can pre-spam more. At large budgets the cap, not the budget, sets the window: from 500,000 ETH at the central $C_H$, the constant-fee and gas-only windows stop at 10.8 days at central and high demand, the time to drain the 79,488,000-record cap at 1,024 per block (Sections 4.2 and 4.4). Without the cap they would be longer.
 - **New-slot junk is not a filler.** Past the high-water mark a full block holds 2,042 junk records, more than the drain. The model leaves this out because the own and honest variants are cheaper wherever their caps do not bind.
 - **Honest consolidations are counted in $N_H$** and treated like registrations; they only differ in gas, which matters for honest cost alone.
 - **Positions are idealised.** The own variant assumes the attacker's records occupy the first queue positions. In practice, honest pre-activation registrations interleave with them (under 1%: 500,000 honest pre-activation records against the 79,488,000-record pre-spam cap, about 0.6%) and cost more to overwrite.
-- **$C_H$ is one value for all validators** and stays fixed as the deadline nears; it drives every lockout.
+- **$C_H$ is one value for all validators** and stays fixed as the deadline nears; it drives every lockout (caveats in Section 3.2).
 - **One elasticity for both gas budgets**, and tip bands only approximate builder ordering.
 - **Honest registrations are not packed**; they are small next to a block.
 - **The dynamic-fee lockout uses static prices** (gas at $B_0$); its fee dominates the cost.

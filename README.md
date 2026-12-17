@@ -21,7 +21,7 @@ How much can an attacker delay post-quantum key registrations under EIP-8483, an
 
 The code is in `eip8483/`: `inputs.py` (loader), `block_model.py` (fee market and hold runs), `windows.py` (attacks and exposure windows), `dynamic_fee.py`, `arrivals.py` and `answers.py`.
 
-To reproduce: `bash run_all.sh` (steps 2–4 and tests from the committed inputs, about 6 minutes), or `bash run_all.sh --all` to also regenerate the inputs. Python 3.12. Step 1 downloads its sources, checks their SHA-256 and caches them in `data/` (pinned in `scripts/sources.py`):
+To reproduce: `bash run_all.sh` (steps 2–4 and tests from the committed inputs, about 7 minutes), or `bash run_all.sh --all` to also regenerate the inputs. Python 3.12. Step 1 downloads its sources, checks their SHA-256 and caches them in `data/` (pinned in `scripts/sources.py`):
 
 - An `ethereum/execution-specs` snapshot at commit `9f2d1177` (ethereum/execution-specs#4183, [release](https://github.com/misilva73/eip-8483-spam-analysis/releases/tag/execution-specs-9f2d1177)). It carries the `hegota-devnet-1` contract bytecode from ethereum/sys-asm#62 and the standalone leanXMSS verifier; `scripts/evm/setup_evm_venv.sh` builds the EVM environment from it.
 - The leanXMSS reference signer, `evm/xmss.py` of `ethereum/lean-xmss` at `68163947`, which signs the honest registrations.

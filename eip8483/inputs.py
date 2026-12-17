@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -44,7 +44,6 @@ class DemandCase:
 @dataclass
 class Inputs:
     gas: dict[str, PolicyGas]
-    gas_reg_spam: dict[str, PolicyGas]  # as gas, with junk registrations as spam (scenario without consolidations)
     demand_cases: dict[str, DemandCase]
     demand_central: str
     P0_wei: float
@@ -63,7 +62,7 @@ class Inputs:
     profile_central: str
     F_eth: float
     F_grid_eth: list[float]
-    F_cons_eth: float  # fee of the consolidation scenarios
+    pre_registration_days: list[float]  # deployment-to-activation periods of the pre-registration sweep
     N_H: int
 
     @property
@@ -71,8 +70,9 @@ class Inputs:
         return eth_to_wei(self.F_eth)
 
     @property
-    def F_cons_wei(self) -> int:
-        return eth_to_wei(self.F_cons_eth)
+    def horizon_blocks(self) -> int:
+        """Longest window: the longest activation-to-deadline period over the timelines."""
+        return max(t.t_M - t.t_A for t in self.timelines.values())
 
 
 def eth_to_wei(x: float) -> int:
@@ -89,8 +89,6 @@ def load_inputs(d: str | Path = INPUTS_DIR) -> Inputs:
     gas = {p: PolicyGas(_gas(pol[p]["honest_new"]), _gas(pol[p]["honest_first_queue_empty"]), _gas(pol[p]["attacker_new"]),
                         _gas(pol[p]["attacker_own"]), _gas(pol[p]["attacker_honest"]),
                         _gas(pol[p]["consolidation_first_queue_empty"])) for p in POLICIES}
-    gas_reg = {p: replace(gas[p], attacker_new=_gas(pol[p]["attacker_reg_new"]), attacker_own=_gas(pol[p]["attacker_reg_own"]),
-                          attacker_honest=_gas(pol[p]["attacker_reg_honest"])) for p in POLICIES}
     anc = json.loads((d / "demand_anchors.json").read_text())
     sc = json.loads((d / "scenarios.json").read_text())
     dc = pd.read_csv(d / "demand_cases.csv").set_index("case")
@@ -98,7 +96,7 @@ def load_inputs(d: str | Path = INPUTS_DIR) -> Inputs:
               for n in sc["demand_cases"]}
     tls = {t["name"]: Timeline.from_dict(t) for t in sc["timelines"]}
     return Inputs(
-        gas=gas, gas_reg_spam=gas_reg, demand_cases=demand, demand_central=sc["demand_central"], P0_wei=anc["P0_gwei"] * WEI_PER_GWEI,
+        gas=gas, demand_cases=demand, demand_central=sc["demand_central"], P0_wei=anc["P0_gwei"] * WEI_PER_GWEI,
         r_min=anc["r_min"], r_max=anc["r_max"], tau_A_wei=round(anc["tau_A_gwei"] * WEI_PER_GWEI),
         tau_H_wei=round(anc["tau_H_gwei"] * WEI_PER_GWEI), budgets_eth=[float(x) for x in sc["budgets_eth"]],
         C_H_eth={k: float(v) for k, v in sc["C_H_eth"].items()}, C_H_central=sc["C_H_central"],
@@ -106,4 +104,4 @@ def load_inputs(d: str | Path = INPUTS_DIR) -> Inputs:
         timelines=tls, timeline_central=next(t["name"] for t in sc["timelines"] if t.get("central")),
         profiles=sc["arrival_profiles"], profile_central=sc["arrival_central"], F_eth=float(sc["F_const_reference_eth"]),
         F_grid_eth=[float(x) for x in sc["F_const_grid_eth"]],
-        F_cons_eth=float(sc["F_consolidation_scenarios_eth"]), N_H=int(sc["N_H"]))
+        pre_registration_days=[float(x) for x in sc["pre_registration_days"]], N_H=int(sc["N_H"]))

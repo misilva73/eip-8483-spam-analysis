@@ -51,15 +51,6 @@ def test_junk_is_cheapest_over_own_records_and_below_the_growth_threshold(pol):
     assert T_G // c["attacker_new"]["s"] < M_R  # past the high-water mark it cannot, at the target
 
 
-@pytest.mark.parametrize("pol", list(P))
-def test_junk_registration_costs_more_than_a_zero_consolidation(pol):
-    c = P[pol]
-    assert c["attacker_reg_new"]["s"] == 2 * SLOT  # sender and root[0:16]; root[16:20] ground to zero
-    assert c["attacker_reg_own"]["s"] == c["attacker_reg_honest"]["s"] == 0
-    for k in ("new", "own", "honest"):
-        assert c[f"attacker_reg_{k}"]["e"] > c[f"attacker_{k}"]["e"]  # the verifier call and the larger calldata copy
-
-
 def test_policies_differ_as_expected():
     con, go, dyn, over = P["constant"], P["gas_only"], P["dynamic"], GAS["dynamic_overhead"]
     for k in ("honest", "attacker_own"):
@@ -122,13 +113,3 @@ def test_honest_new_matches_json():
     r = M.direct(M.CURRENT, M.storage(1000), M.registration(b"1"), M.FEE)
     c = P["constant"]["honest_new"]
     assert (r["g"], r["s"], r["e"]) == (c["g"], c["s"], c["e"])
-
-
-@needs_evm
-def test_junk_registration_is_accepted_and_stored_as_three_nonzero_words():
-    d = M.junk_registration()
-    chain = M.H.Chain(M.CURRENT, M.storage(1000), verifier=M.VERIFIER)
-    r = chain.send(chain.fund(M.SENDER), M.H.PREDEPLOY, d, M.FEE)
-    stored = [chain.sload(4 + 5 * 1000 + w) for w in range(5)]
-    assert r.ok and r.state_gas == 3 * SLOT and stored == M.words(M.SENDER, d)
-    assert [w != 0 for w in stored] == [True, False, True, True, False]
