@@ -4,7 +4,8 @@ Runs the block model once per demand case and hold level, then converts each run
 Writes results/s3_windows.csv (one row per policy, fee, demand case, elasticity, C_H, budget),
 results/s3_runs.csv (one row per hold run), results/s3_path_examples.csv (paths for the figures) and
 results/s3_pre_registration.csv (the reference policies with the contract deployed 7 to 60 days before activation,
-w.with_pre_registration), results/s3_pre_spam.csv (one row per demand case, elasticity and pre-spam level B_pre:
+w.with_pre_registration), results/s3_fee_pre_registration.csv (the constant-fee grid, every C_H and budget, with the
+contract deployed fee_sweep_pre_registration_days before activation), results/s3_pre_spam.csv (one row per demand case, elasticity and pre-spam level B_pre:
 records per block, records over the central deployment-to-activation period, their mean gas cost and drain time) and
 results/s3_pre_activation.csv (the pre-activation backlog, w.pre_activation).
 
@@ -33,16 +34,15 @@ EPS_SENSITIVITY = (0.1, 0.5, 1.0)  # central demand only, reference policies
 
 
 def add_dynamic_attacks(inp, runs: w.Runs, rows: list[dict]) -> None:
-    """Dynamic fee: the window is the larger of the base-fee hold and the two closed-form fee attacks."""
+    """Dynamic fee: the window is the larger of the base-fee hold and the closed-form fee burst."""
     dyn = next(p for p in w.policies(inp, F_grid=False) if p.name == "dynamic")
     for r in rows:
         if r["policy"] != "dynamic":
             continue
         C, W = int(inp.C_H_eth[r["C_H"]] * 1e18), int(r["W_eth"] * 1e18)
-        for att, d in (("dynamic-fee burst", w.dynamic_burst(W, runs.B0, inp.tau_A_wei, dyn.gas, C, inp.tau_H_wei, runs.horizon)),
-                       ("dynamic-fee lockout", w.dynamic_lockout(W, runs.B0, inp.tau_A_wei, dyn.gas, C, inp.tau_H_wei, dyn.F_pre_wei, runs.horizon))):
-            if d > r["delta_blocks"]:
-                r.update(delta_blocks=d, attack=att, B_h_gwei=np.nan, stop_block=-1, run=-1, variant="", B_pre_gwei=np.nan)
+        d = w.dynamic_burst(W, runs.B0, inp.tau_A_wei, dyn.gas, C, inp.tau_H_wei, runs.horizon)
+        if d > r["delta_blocks"]:
+            r.update(delta_blocks=d, attack="dynamic-fee burst", B_h_gwei=np.nan, stop_block=-1, run=-1, variant="", B_pre_gwei=np.nan)
 
 
 def pre_spam_rows(inp, runs: w.Runs) -> list[dict]:
@@ -53,7 +53,7 @@ def pre_spam_rows(inp, runs: w.Runs) -> list[dict]:
                  drain_days=n / w.M_R / w.BLOCKS_PER_DAY) for b, rate, n, ck in zip(B, runs.pre.rate(), N, c)]
 
 
-def one_case(task: tuple[str, float | None]) -> tuple[list[dict], list[dict], w.Runs, list[dict], list[dict]]:
+def one_case(task: tuple[str, float | None]) -> tuple[list[dict], list[dict], w.Runs, list[dict], list[dict], list[dict]]:
     case, eps = task
     inp = load_inputs()
     pols = w.policies(inp, F_grid=eps is None)
@@ -61,19 +61,22 @@ def one_case(task: tuple[str, float | None]) -> tuple[list[dict], list[dict], w.
     runs = w.hold_runs(inp, case, eps, need)
     rows = w.hold_windows(inp, runs, pols)
     add_dynamic_attacks(inp, runs, rows)
-    pre_reg = []  # the deployment-to-activation sweep, reference policies, largest budget
+    pre_reg, fee_reg = [], []  # the deployment-to-activation sweep (reference policies, largest budget) and the fee grid
     if eps is None:
         ref_pols = w.policies(inp, F_grid=False)
         for days in inp.pre_registration_days:
             r = [x for x in w.hold_windows(w.with_pre_registration(inp, days), runs, ref_pols) if x["W_eth"] == inp.budgets_eth[-1]]
             add_dynamic_attacks(inp, runs, r)
             pre_reg += [x | {"pre_registration_days": days} for x in r]
+        grid = [p for p in pols if p.name == "constant"]
+        for days in inp.fee_sweep_pre_registration_days:
+            fee_reg += [x | {"pre_registration_days": days} for x in w.hold_windows(w.with_pre_registration(inp, days), runs, grid)]
     pre_spam = pre_spam_rows(inp, runs)
-    for r in rows + pre_reg + pre_spam:
+    for r in rows + pre_reg + fee_reg + pre_spam:
         r.update(demand=case, epsilon=inp.demand_cases[case].epsilon if eps is None else eps, B0_gwei=runs.B0 / 1e9)
     info = [dict(demand=case, epsilon=eps, B_h_gwei=b / 1e9, blocks=len(x["B"]), ramp_blocks=int(rp), tail_gas=x["tail_gas"],
                  stationary=x["stationary"]) for b, x, rp in zip(runs.B_h, runs.runs, runs.ramp)]
-    return rows, info, runs, pre_reg, pre_spam
+    return rows, info, runs, pre_reg, pre_spam, fee_reg
 
 
 def main() -> None:
@@ -86,8 +89,9 @@ def main() -> None:
     win["sensitivity"] = [t[1] is not None for t, (rows, *_) in zip(tasks, out) for _ in rows]
     win.to_csv(RES / "s3_windows.csv", index=False)
     pd.DataFrame([i for _, info, *_ in out for i in info]).to_csv(RES / "s3_runs.csv", index=False)
-    pd.DataFrame([r for *_, pre_reg, _ in out for r in pre_reg]).to_csv(RES / "s3_pre_registration.csv", index=False)
-    pd.DataFrame([r for *_, pre_spam in out for r in pre_spam]).to_csv(RES / "s3_pre_spam.csv", index=False)
+    pd.DataFrame([r for *_, pre_reg, _, _ in out for r in pre_reg]).to_csv(RES / "s3_pre_registration.csv", index=False)
+    pd.DataFrame([r for *_, pre_spam, _ in out for r in pre_spam]).to_csv(RES / "s3_pre_spam.csv", index=False)
+    pd.DataFrame([r for *_, fee_reg in out for r in fee_reg]).to_csv(RES / "s3_fee_pre_registration.csv", index=False)
 
     # pre-activation backlog: block-space feasibility per timeline (central demand)
     runs = out[list(inp.demand_cases).index(inp.demand_central)][2]

@@ -8,11 +8,36 @@ from pathlib import Path
 
 import pandas as pd
 
-from eip8483.arrivals import Timeline
-from eip8483.constants import WEI_PER_ETH, WEI_PER_GWEI
+from eip8483.constants import BLOCKS_PER_DAY, WEI_PER_ETH, WEI_PER_GWEI
 
 INPUTS_DIR = Path(__file__).resolve().parents[1] / "inputs"
 POLICIES = ("constant", "gas_only", "dynamic")
+
+
+@dataclass(frozen=True)
+class Timeline:
+    """Deployment at block 0, activation at t_A, deadline at t_M (all in blocks)."""
+
+    deploy_to_activation_blocks: int
+    activation_to_deadline_blocks: int
+    name: str = ""
+
+    @property
+    def t_A(self) -> int:
+        return self.deploy_to_activation_blocks
+
+    @property
+    def t_M(self) -> int:
+        return self.deploy_to_activation_blocks + self.activation_to_deadline_blocks
+
+    @classmethod
+    def from_days(cls, deploy_to_activation_days: float, activation_to_deadline_days: float, name: str = "") -> "Timeline":
+        return cls(int(round(deploy_to_activation_days * BLOCKS_PER_DAY)), int(round(activation_to_deadline_days * BLOCKS_PER_DAY)), name)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Timeline":
+        """Build from a scenarios.json timeline entry."""
+        return cls.from_days(d["deploy_to_activation_days"], d["activation_to_deadline_days"], d.get("name", ""))
 
 
 @dataclass(frozen=True)
@@ -58,11 +83,11 @@ class Inputs:
     target_central: str
     timelines: dict[str, Timeline]
     timeline_central: str
-    profiles: list[dict]
-    profile_central: str
+    pre_activation_share: float  # share of N_H registering before activation
     F_eth: float
     F_grid_eth: list[float]
     pre_registration_days: list[float]  # deployment-to-activation periods of the pre-registration sweep
+    fee_sweep_pre_registration_days: list[float]  # further periods at which the constant-fee grid is run
     N_H: int
 
     @property
@@ -102,6 +127,7 @@ def load_inputs(d: str | Path = INPUTS_DIR) -> Inputs:
         C_H_eth={k: float(v) for k, v in sc["C_H_eth"].items()}, C_H_central=sc["C_H_central"],
         targets_blocks={k: int(v) for k, v in sc["lead_time_targets_blocks"].items()}, target_central=sc["lead_time_central"],
         timelines=tls, timeline_central=next(t["name"] for t in sc["timelines"] if t.get("central")),
-        profiles=sc["arrival_profiles"], profile_central=sc["arrival_central"], F_eth=float(sc["F_const_reference_eth"]),
+        pre_activation_share=float(sc["pre_activation_share"]), F_eth=float(sc["F_const_reference_eth"]),
         F_grid_eth=[float(x) for x in sc["F_const_grid_eth"]],
-        pre_registration_days=[float(x) for x in sc["pre_registration_days"]], N_H=int(sc["N_H"]))
+        pre_registration_days=[float(x) for x in sc["pre_registration_days"]],
+        fee_sweep_pre_registration_days=[float(x) for x in sc["fee_sweep_pre_registration_days"]], N_H=int(sc["N_H"]))

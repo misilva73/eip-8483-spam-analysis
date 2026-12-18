@@ -1,6 +1,6 @@
-"""Step 2: fix the scenarios and write inputs/scenarios.json, plus the s2_* figures.
+"""Step 2: fix the scenarios and write inputs/scenarios.json.
 
-    MPLCONFIGDIR=$TMPDIR .venv/bin/python scripts/s2_scenarios.py
+    .venv/bin/python scripts/s2_scenarios.py
 
 Reads inputs/validators.json (N_H, staked balance, churn queues). Uses inputs/demand_cases.csv
 for the demand case names and inputs/registration_gas.json / inputs/demand_anchors.json for the
@@ -16,16 +16,12 @@ import math
 import sys
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from eip8483 import arrivals  # noqa: E402
 from eip8483.constants import BLOCKS_PER_DAY, BLOCKS_PER_HOUR, CONTRACT, F_WEI, WEI_PER_ETH  # noqa: E402
 
 INPUTS = ROOT / "inputs"
-FIG = ROOT / "report" / "figures"
 
 # --- scenario choices --------------------------------------------------------------------------
 
@@ -43,38 +39,14 @@ TIMELINES = [
 F_CONST_REF_ETH = F_WEI / WEI_PER_ETH  # 0.0005
 # deployment-to-activation periods (days) of the pre-registration sweep: one week to two months, at the largest budget
 PRE_REGISTRATION_DAYS = [7, 14, 21, 30, 45, 60]
+# deployment-to-activation periods (days) at which the constant-fee grid is also run, besides the central timeline
+FEE_SWEEP_PRE_REGISTRATION_DAYS = [14]
 N_H_CENTRAL = 1_000_000  # validators that must register: snapshot rounded up (see inputs/validators.json)
 # 0, then a 1-1.5-2-3-5-7 series per decade from 1e-5 to 0.1 ETH (contains 0.0005 exactly)
-F_CONST_GRID_ETH = [0.0] + [
-    round(m * 10.0**e, 10) for e in range(-5, -1) for m in (1, 1.5, 2, 3, 5, 7)
-] + [0.1]
+F_CONST_GRID_ETH = [0.0] + [round(m * 10.0**e, 10) for e in range(-5, 0) for m in (1, 1.5, 2, 3, 5, 7)]
 
-ARRIVAL_PROFILES = [
-    {
-        "name": "uniform",
-        "central": True,
-        "description": "Half of N_H registers uniformly between deployment and activation, the other half "
-        "uniformly between activation and the deadline.",
-        "params": {"segments": [
-            {"start": "deployment", "end": "activation", "share": 0.5},
-            {"start": "activation", "end": "deadline", "share": 0.5},
-        ]},
-    },
-    {
-        "name": "late_rush",
-        "central": False,
-        "description": "Stress profile: 20% register uniformly before activation, 50% uniformly from "
-        "activation to one week before the deadline, 20% uniformly in the last week but one day, and 10% "
-        "uniformly in the last day. 30% register in the last week (about 8x uniform at 30/90) and 10% in "
-        "the last day (about 18x).",
-        "params": {"segments": [
-            {"start": "deployment", "end": "activation", "share": 0.2},
-            {"start": "activation", "end": "deadline-7d", "share": 0.5},
-            {"start": "deadline-7d", "end": "deadline-1d", "share": 0.2},
-            {"start": "deadline-1d", "end": "deadline", "share": 0.1},
-        ]},
-    },
-]
+# share of N_H registering before activation: sets the honest records junk can overwrite and weights the honest cost
+PRE_ACTIVATION_SHARE = 0.5
 
 # --- inputs for the willingness-to-pay reasoning -----------------------------------------------
 
@@ -180,66 +152,6 @@ C_H_JUSTIFICATION = (
 )
 
 
-def make_figures(profiles: list[dict], timelines: list[dict]) -> list[str]:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    import pandas as pd
-    import seaborn as sns
-
-    sns.set_theme(style="whitegrid", context="notebook")
-    FIG.mkdir(parents=True, exist_ok=True)
-    written = []
-
-    rows = []
-    for tl in timelines:
-        T = arrivals.Timeline.from_dict(tl)
-        t = np.linspace(0, T.t_M, 2001)
-        for p in profiles:
-            for ti, c in zip(t, arrivals.cdf(p, T, t)):
-                rows.append({"timeline": tl["name"], "profile": p["name"], "days": ti / BLOCKS_PER_DAY, "cdf": c})
-    df = pd.DataFrame(rows)
-    g = sns.relplot(data=df, x="days", y="cdf", hue="profile", col="timeline", kind="line",
-                    height=3.6, aspect=1.25, facet_kws={"sharex": False})
-    for ax, tl in zip(g.axes.flat, timelines):
-        ax.axvline(tl["deploy_to_activation_days"], color="grey", ls="--", lw=1)
-        ax.text(tl["deploy_to_activation_days"], 0.02, " activation", color="grey", fontsize=9)
-        ax.set_xlabel("days since deployment (deadline at right edge)")
-    g.set_ylabels("share of N_H registered")
-    g.set_titles("timeline {col_name} days")
-    p1 = FIG / "s2_arrival_cdf.png"
-    g.savefig(p1, dpi=150)
-    plt.close("all")
-    written.append(str(p1.relative_to(ROOT)))
-
-    rows = []
-    deltas = np.unique(np.round(np.logspace(0, np.log10(7 * BLOCKS_PER_DAY), 400)))
-    for tl in timelines:
-        T = arrivals.Timeline.from_dict(tl)
-        for p in profiles:
-            for d, f in zip(deltas, arrivals.fraction_in_last(p, T, deltas)):
-                rows.append({"timeline": tl["name"], "profile": p["name"], "delta": d, "share": f})
-    df = pd.DataFrame(rows)
-    fig, ax = plt.subplots(figsize=(7, 4.2))
-    sns.lineplot(data=df, x="delta", y="share", hue="profile", style="timeline", ax=ax)
-    ax.set_xscale("log")
-    ax.set_yscale("log")
-    for lbl, b in (("1 min", 5), ("1 h", BLOCKS_PER_HOUR), ("1 day", BLOCKS_PER_DAY), ("1 week", 7 * BLOCKS_PER_DAY)):
-        ax.axvline(b, color="grey", lw=0.8, ls=":")
-        ax.text(b, 0.98, f" {lbl}", color="grey", fontsize=9, va="top", transform=ax.get_xaxis_transform())
-    ax.legend(loc="lower right", fontsize=9)
-    ax.set_title("late_rush is the same for both timelines within the last week", fontsize=10)
-    ax.set_xlabel(r"exposure window $\Delta$ (blocks, log)")
-    ax.set_ylabel(r"share of $N_H$ registering in the last $\Delta$ blocks")
-    fig.tight_layout()
-    p2 = FIG / "s2_share_last_delta.png"
-    fig.savefig(p2, dpi=150)
-    plt.close(fig)
-    written.append(str(p2.relative_to(ROOT)))
-    return written
-
-
 def main() -> None:
     val = load_json("validators.json")
     if val is None:
@@ -255,16 +167,7 @@ def main() -> None:
     assert all(b in BUDGETS_ETH for b in (10_000, 100_000, 500_000, 1_000_000))
     assert F_CONST_REF_ETH in F_CONST_GRID_ETH
     assert any(t["deploy_to_activation_days"] in PRE_REGISTRATION_DAYS for t in TIMELINES if t["central"])
-
-    # validate profiles and record the shares that matter
-    shares = {}
-    for p in ARRIVAL_PROFILES:
-        for tl in TIMELINES:
-            T = arrivals.Timeline.from_dict(tl)
-            shares[f"{p['name']}@{tl['name']}"] = {
-                k: round(float(arrivals.fraction_in_last(p, T, b)), 6)
-                for k, b in {"last_1_block": 1, **{f"last_{k.replace(' ', '_')}": v for k, v in LEAD_TIMES.items()}}.items()
-            }
+    assert all(x in PRE_REGISTRATION_DAYS for x in FEE_SWEEP_PRE_REGISTRATION_DAYS)
 
     out = {
         "budgets_eth": BUDGETS_ETH,
@@ -278,18 +181,18 @@ def main() -> None:
         "demand_cases": cases,
         "demand_central": central_case,
         "demand_cases_source": case_src,
-        "arrival_profiles": ARRIVAL_PROFILES,
-        "arrival_central": "uniform",
-        "arrival_shares_in_last": shares,
+        "pre_activation_share": PRE_ACTIVATION_SHARE,
         "F_const_reference_eth": F_CONST_REF_ETH,
         "F_const_grid_eth": F_CONST_GRID_ETH,
         "pre_registration_days": PRE_REGISTRATION_DAYS,
+        "fee_sweep_pre_registration_days": FEE_SWEEP_PRE_REGISTRATION_DAYS,
         # Central N_H is the snapshot rounded up to 1,000,000 (user decision, 2026-12-13): conservative,
-        # and the figure the EIP's adversarial analysis uses. N_H scales misses and total honest fees only.
+        # and the figure the EIP's adversarial analysis uses. N_H scales the honest records and total honest fees only.
         "N_H": N_H_CENTRAL,
         "N_H_snapshot": val["N_H_central"],
         "N_H_note": f"Snapshot of {val['N_H_central']:,} eligible validators (inputs/validators.json) rounded up "
-                    f"to {N_H_CENTRAL:,}; N_H does not affect any exposure window.",
+                    f"to {N_H_CENTRAL:,}; N_H x pre_activation_share is the honest records written before activation, "
+                    f"which junk can overwrite and which drain before the attacker's own records can be reused.",
         "N_H_range": val["N_H_range"],
         "provenance": {
             "script": "scripts/s2_scenarios.py",
@@ -305,14 +208,11 @@ def main() -> None:
                 "Consensus specs: BASE_REWARD_FACTOR 64, MIN_VALIDATOR_WITHDRAWABILITY_DELAY 256 epochs, "
                 "MAX_WITHDRAWALS_PER_PAYLOAD 16, Electra churn limit",
             ],
-            "late_rush_basis": "stress assumption; no Ethereum precedent for a hard per-validator deadline was found",
         },
     }
     (INPUTS / "scenarios.json").write_text(json.dumps(out, indent=2) + "\n")
     print("wrote inputs/scenarios.json")
-    print(json.dumps({"miss_cost": mc, "shares": shares}, indent=2))
-    for f in make_figures(ARRIVAL_PROFILES, TIMELINES):
-        print("wrote", f)
+    print(json.dumps({"miss_cost": mc}, indent=2))
 
 
 if __name__ == "__main__":

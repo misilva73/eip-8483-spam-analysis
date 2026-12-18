@@ -19,7 +19,9 @@ this is a burst; with B_h above B_need a lockout; below it a slow queue rebuild.
 Variants (where the junk is written; the contract reuses queue slots below its high-water mark):
     base    no registrations, gas only (the base-fee lockout)
     own     over the attacker's own identical records, pre-spammed before activation (cheapest gas,
-            each record first costs a new-slot write and the pre-activation fee)
+            each record first costs a new-slot write and the pre-activation fee); slots are reused only once the
+            queue has emptied, so the pre-spam and honest pre-activation backlog drains at M_R first, within the
+            activation-to-deadline period
     honest  over honest pre-activation records, no pre-spam, at most N_H x share registered before activation
 
 Pre-spam (PreRuns): before activation the attacker holds the base fee at a level B_pre with new-slot junk as a
@@ -30,7 +32,7 @@ gas and the pre-activation fee; the window search maximises over B_pre too. The 
 with_pre_registration() changes it, and hold_windows() reruns the window search with it on the same runs.
 
 The dynamic-fee policy cannot use junk as filler (more than T_R = 512 per block multiplies the fee by
-e^(1/17) each), so it has the base variant plus two fee-driven attacks in closed form.
+e^(1/17) each), so it has the base variant plus a fee-driven burst in closed form.
 """
 
 from __future__ import annotations
@@ -40,11 +42,10 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from eip8483 import arrivals
 from eip8483.block_model import demand_params, hold_run, load_calibration, warm_up
 from eip8483.constants import BLOCKS_PER_DAY, G, M_R, T_R
 from eip8483.dynamic_fee import block_fees, dyn_fee
-from eip8483.inputs import Gas, Inputs, PolicyGas, eth_to_wei
+from eip8483.inputs import Gas, Inputs, PolicyGas, Timeline, eth_to_wei
 
 LN_87 = math.log(8 / 7)
 B_GRID_GWEI = np.geomspace(1e-8, 1e4, 61)  # hold levels, 5 per decade
@@ -153,18 +154,20 @@ def pre_spam(inp: Inputs, runs: Runs, p: Policy, t_A: int) -> tuple[np.ndarray, 
 
 def region_caps(inp: Inputs, runs: Runs, p: Policy) -> dict:
     """Most junk writes per region. own: (B_pre, cap, cost per record) for each pre-spam level over the central
-    deployment-to-activation period, without dominated levels (no more records than a level with cheaper records);
-    honest: honest records written before activation."""
-    tl = inp.timelines[inp.timeline_central]
-    prof = next(x for x in inp.profiles if x["name"] == inp.profile_central)
-    B, N, c = pre_spam(inp, runs, p, tl.t_A)
+    deployment-to-activation period, cheapest records first, without dominated levels (no more records than a level
+    with cheaper records); honest: honest records written before activation."""
+    B, N, c = pre_spam(inp, runs, p, inp.timelines[inp.timeline_central].t_A)
     keep, top = [], 0.0
     for k in np.argsort(c, kind="stable"):
         if N[k] > top:
             keep.append(k)
             top = N[k]
-    keep = sorted(keep)
-    return dict(own=(B[keep], N[keep], c[keep]), honest=int(inp.N_H * arrivals.cdf(prof, tl, tl.t_A)))
+    return dict(own=(B[keep], N[keep], c[keep]), honest=honest_records(inp))
+
+
+def honest_records(inp: Inputs) -> int:
+    """Honest records written before activation: N_H x the share registering before activation."""
+    return int(inp.N_H * inp.pre_activation_share)
 
 
 # ---------------------------------------------------------------- paths and windows
@@ -179,29 +182,36 @@ def junk_path(gas_row: np.ndarray, price: np.ndarray, j: Gas, cap: float):
     return R, cost_gas, q
 
 
-def delta_path(B: np.ndarray, q: np.ndarray, Bn: int, horizon: int) -> np.ndarray:
-    t = np.arange(len(B))
+def delta_path(B: np.ndarray, q: np.ndarray, Bn: int, horizon: int, logB: np.ndarray | None = None) -> np.ndarray:
+    """Delta_t per block (logB: log(max(B, 1)), if precomputed)."""
+    d = q / M_R
     locked = B >= Bn
     if not locked.any():
-        return np.minimum(q / M_R, horizon)
-    t0 = np.maximum.accumulate(np.where(locked, -1, t))
-    k = np.ceil(np.log(np.maximum(B, 1) / max(Bn, 1)) / LN_87)
-    return np.minimum(np.where(locked, (t - t0) + np.maximum(k, q / M_R), q / M_R), horizon)
+        return np.minimum(d, horizon, out=d)
+    a = int(np.argmax(locked))  # blocks before the first lock are not locked
+    lk, t = locked[a:], np.arange(a, len(B))
+    t0 = np.maximum.accumulate(np.where(lk, a - 1, t))
+    k = np.ceil(((np.log(np.maximum(B[a:], 1)) if logB is None else logB[a:]) - math.log(max(Bn, 1))) / LN_87)
+    d[a:] = np.where(lk, (t - t0) + np.maximum(k, d[a:]), d[a:])
+    return np.minimum(d, horizon, out=d)
 
 
 def window(cost: np.ndarray, d: np.ndarray, W: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Delta(W) for each budget and the block at which the attacker stops."""
     i = np.searchsorted(cost, W, side="right") - 1
-    if len(cost) == 0:
-        return np.zeros(len(W)), i
-    best = np.maximum.accumulate(d)
     ok = i >= 0
-    return np.where(ok, best[np.maximum(i, 0)], 0.0), i
+    out = np.zeros(len(W))
+    if not ok.any():
+        return out, i
+    u = np.unique(i[ok])  # best prefix maxima at the stopping blocks: segment maxima, then their running maximum
+    best = np.maximum.accumulate(np.maximum.reduceat(d[: u[-1] + 1], np.r_[0, u[:-1] + 1]))
+    out[ok] = best[np.searchsorted(u, i[ok])]
+    return out, i
 
 
 def variants(inp: Inputs, runs: Runs, p: Policy) -> list:
     """[(variant, junk Gas or None, region cap, fee per junk record, B_pre)] for policy p: base, own at each pre-spam
-    level (ascending B_pre), honest."""
+    level (cheapest records first), honest."""
     out = [("base", None, 0.0, 0, math.nan)]
     if p.junk:
         caps = region_caps(inp, runs, p)
@@ -219,11 +229,39 @@ def variant_path(B: np.ndarray, gas: np.ndarray, price: np.ndarray, j: Gas | Non
     return cg + R * per_reg, R, q
 
 
+def prefix(ok, n: int) -> int:
+    """Number of leading indices i < n with ok(i), for ok true on a prefix, by bisection."""
+    lo, hi = 0, n
+    while lo < hi:
+        mid = (lo + hi) // 2
+        lo, hi = (mid + 1, hi) if ok(mid) else (lo, mid)
+    return lo
+
+
+def affordable(cg: np.ndarray, R: np.ndarray | None, per_reg: float, W: float) -> int:
+    """Number of leading blocks whose cumulative cost cg + R per_reg (nondecreasing) is at most W."""
+    return prefix(lambda i: cg[i] + (0.0 if R is None else R[i] * per_reg) <= W, len(cg))
+
+
+def drained(R: np.ndarray, honest: int, period: int) -> int:
+    """Number of leading blocks at which the own variant can stop: its slots are reused only after the queue has
+    emptied, so the backlog of the R_t pre-spam records it reuses and the honest pre-activation records drains at M_R
+    first, and drain plus attack must fit in the activation-to-deadline period: (R_t + honest) / M_R + t + 1 <= period."""
+    return prefix(lambda i: (R[i] + honest) / M_R + i + 1 <= period, len(R))
+
+
 def hold_windows(inp: Inputs, runs: Runs, pols: list[Policy]) -> list[dict]:
     """Best hold-family window per policy, C_H and budget, with the run, variant and pre-spam level that achieve it.
-    Ties keep the first: the lower run, then base, own (lower B_pre first), honest."""
+    Ties keep the first: the lower run, then base, own (cheaper pre-spam first), honest.
+
+    The own variant stops only where its pre-spam backlog has drained in time (drained()). Own options are tried in
+    order of cost per record. Once one's cap is not reached up to the first block it cannot stop at, it equals the
+    uncapped path there, and every dearer option (larger cap, dearer records) is no better: the rest are skipped, and
+    that option shares the uncapped junk path."""
     W = np.array(inp.budgets_eth) * 1e18
-    best, todo = {}, {}  # todo: (junk, cap) -> [(policy, variant, fee per junk record, B_pre, [(C_H, B_need)])]
+    tl = inp.timelines[inp.timeline_central]
+    honest, period = honest_records(inp), tl.t_M - tl.t_A
+    best, opts = {}, []
     for p in pols:
         live = []
         for C_name, C_eth in inp.C_H_eth.items():
@@ -233,19 +271,39 @@ def hold_windows(inp: Inputs, runs: Runs, pols: list[Policy]) -> list[dict]:
                 continue
             for w in inp.budgets_eth:  # honest validators are priced out without an attack
                 best[(p.name, p.F_wei, C_name, w)] = dict(delta_blocks=math.inf, run=-1, variant="", stop=-1, B_need=Bn, B_pre=math.nan)
-        for v, j, cap, per_reg, b in variants(inp, runs, p):
-            todo.setdefault((j, cap), []).append((p, v, per_reg, b, live))
+        if live:
+            opts.append((p, live, variants(inp, runs, p)))
     for r in range(len(runs.B_h)):
         B, gas = runs.path(r)
-        price = B + inp.tau_A_wei
+        price, logB = B + inp.tau_A_wei, np.log(np.maximum(B, 1))
+        free = {}  # junk -> uncapped junk_path
+        todo = {}  # (junk, cap) -> [(policy, variant, fee per junk record, B_pre, live C_H)]
+        for p, live, vs in opts:
+            own_done = False
+            for v, j, cap, per_reg, b in vs:
+                if v == "own":
+                    if own_done:
+                        continue
+                    if j not in free:
+                        free[j] = junk_path(gas, price, j, math.inf)
+                    R, cg, _ = free[j]
+                    n = min(affordable(cg, R, per_reg, W[-1]), drained(R, honest, period))
+                    own_done = R[min(n, len(R) - 1)] < cap  # the cap does not bind up to the first block it cannot stop at
+                    cap = math.inf if own_done else cap
+                todo.setdefault((j, cap), []).append((p, v, per_reg, b, live))
         for (j, cap), uses in todo.items():
-            R, cg, q = junk_path(gas, price, j, cap) if j is not None else (None, np.cumsum(gas * price), None)
+            if j is None:
+                R, cg, q = None, np.cumsum(gas * price), None
+            else:
+                R, cg, q = free[j] if cap == math.inf else junk_path(gas, price, j, cap)
             for p, v, per_reg, b, live in uses:
-                cost = cg if R is None else cg + R * per_reg
-                n = int(np.searchsorted(cost, W[-1], side="right"))
+                n = affordable(cg, R, per_reg, W[-1])
+                if v == "own":
+                    n = min(n, drained(R, honest, period))
+                cost = cg[:n] if R is None else cg[:n] + R[:n] * per_reg
                 qn = np.zeros(n) if q is None else q[:n]
                 for C_name, Bn in live:
-                    d, stop = window(cost[:n], delta_path(B[:n], qn, Bn, runs.horizon), W)
+                    d, stop = window(cost, delta_path(B[:n], qn, Bn, runs.horizon, logB[:n]), W)
                     for k, w in enumerate(inp.budgets_eth):
                         key = (p.name, p.F_wei, C_name, w)
                         if key not in best or d[k] > best[key]["delta_blocks"]:
@@ -264,10 +322,10 @@ def hold_windows(inp: Inputs, runs: Runs, pols: list[Policy]) -> list[dict]:
 
 def with_pre_registration(inp: Inputs, days: float) -> Inputs:
     """inp with the contract deployed `days` before activation in the central timeline. Of the windows, only the
-    pre-spam cap of the own variant depends on it: the block-model runs, the horizon and the honest pre-activation
-    share of the central (uniform) profile do not."""
+    pre-spam cap of the own variant depends on it: the block-model runs, the horizon, the activation-to-deadline period
+    its backlog drains in and the honest pre-activation share do not."""
     tl = inp.timelines[inp.timeline_central]
-    tl = arrivals.Timeline(int(round(days * BLOCKS_PER_DAY)), tl.activation_to_deadline_blocks, tl.name)
+    tl = Timeline(int(round(days * BLOCKS_PER_DAY)), tl.activation_to_deadline_blocks, tl.name)
     return replace(inp, timelines={**inp.timelines, inp.timeline_central: tl})
 
 
@@ -297,7 +355,7 @@ def label(runs: Runs, r: int, variant: str, stop: int, Bn: int, B_pre: float = m
     return f"burst ({where})" if stop < runs.ramp[r] else f"rebuild ({where})"
 
 
-# ---------------------------------------------------------------- dynamic-fee attacks (closed form)
+# ---------------------------------------------------------------- dynamic-fee burst (closed form)
 
 def dynamic_burst(W_wei: int, B0: int, tau_A: int, g: PolicyGas, C_H_wei: int, tau_H: int, horizon: int) -> float:
     """One full block of junk over honest records at B0, as many as the budget buys; Delta from the queue left
@@ -320,28 +378,9 @@ def excess_limit(g: PolicyGas, B: int, C_H_wei: int, tau_H: int) -> int:
     return x
 
 
-def dynamic_lockout(W_wei: int, B0: int, tau_A: int, g: PolicyGas, C_H_wei: int, tau_H: int, F_pre: int,
-                    horizon: int) -> float:
-    """Raise the excess past the honest limit, then hold it with T_R junk registrations per block over the
-    attacker's own pre-spammed records (each paying the held fee, its gas at B0 and its pre-spam), at most horizon
-    blocks; inf if honest validators are priced out without an attack."""
-    x_star = excess_limit(g, B0, C_H_wei, tau_H)
-    if x_star < 0:
-        return math.inf
-    j = g.attacker_own
-    pre = g.attacker_new.g * (B0 + tau_A) + F_pre
-    X_goal, X, ramp = x_star + 1, 0, 0
-    while X < X_goal:
-        c = min(G // j.e, T_R + X_goal - X)
-        ramp += block_fees(c, X) + c * (j.g * (B0 + tau_A) + pre)
-        X += c - T_R
-    hold = T_R * (dyn_fee(X_goal) + j.g * (B0 + tau_A) + pre)
-    return 0.0 if ramp > W_wei else min((W_wei - ramp) / hold + 1, horizon)
-
-
 # ---------------------------------------------------------------- pre-activation backlog
 
-def pre_activation(inp: Inputs, runs: Runs, p: Policy, tl: arrivals.Timeline, W_wei: int) -> dict:
+def pre_activation(inp: Inputs, runs: Runs, p: Policy, tl: Timeline, W_wei: int) -> dict:
     """A backlog at the deadline needs M_R x (activation-to-deadline blocks) junk entries before activation, written as
     new slots by the pre-spam runs. per_block_max is the highest stationary pre-spam rate over the levels; the backlog
     uses the level that writes the most records within W over the deployment-to-activation period."""

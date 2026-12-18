@@ -1,21 +1,12 @@
-"""Turn exposure windows into answers (MODEL.md section 6): misses, honest cost, fee choice, tables."""
+"""Turn exposure windows into answers (MODEL.md section 6): honest cost, fee choice, tables."""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from eip8483 import arrivals
 from eip8483.constants import BLOCKS_PER_DAY, WEI_PER_ETH
 from eip8483.inputs import Inputs
-
-
-def misses(delta_blocks, profile: dict, tl: arrivals.Timeline, n_h: int):
-    """Extra deadline misses: N_H times the share registering in the last Delta blocks. An attack runs after activation,
-    so a finite window reaches back at most to activation; an infinite one (priced out without an attack) misses
-    everyone after deployment."""
-    d = np.asarray(delta_blocks, dtype=float)
-    return arrivals.expected_misses(profile, tl, np.where(np.isfinite(d), np.clip(d, 0.0, tl.t_M - tl.t_A), tl.t_M), n_h)
 
 
 def honest_cost(inp: Inputs, policy: str, F_eth: float, B0_wei: int, share_pre: float) -> dict:
@@ -41,6 +32,21 @@ def fee_interval(F: np.ndarray, d: np.ndarray, target: float, C_H_eth: float) ->
     edges = np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0]))
     txt = ", ".join(f"{F[a]:g}" if a == b - 1 else f"{F[a]:g}–{F[b - 1]:g}" for a, b in zip(edges[::2], edges[1::2]))
     return dict(F_star_eth=float(F[ok][0]), F_max_eth=float(F[ok][-1]), interval=txt)
+
+
+def fee_elbow(cost: np.ndarray, d: np.ndarray) -> tuple[int, int]:
+    """Elbow of the window-versus-cost curve (points sorted by fee): (elbow index, shortest-window index). The branch
+    runs from the first point to the shortest finite window (lowest fee on ties). The elbow is its last point whose
+    marginal return (window saved per unit cost since the previous point) is at least the branch's average return
+    (window saved per unit cost from its first to its last point). A branch of fewer than 3 points returns its last point."""
+    ok = np.flatnonzero(np.isfinite(d))
+    best = int(ok[np.argmin(d[ok])])
+    k = ok[ok <= best]
+    if len(k) < 3:
+        return best, best
+    x, y = cost[k], d[k]
+    avg = (y[0] - y[-1]) / (x[-1] - x[0])
+    return int(k[1:][-y[1:] + y[:-1] >= avg * np.diff(x)][-1]), best
 
 
 def md_table(df: pd.DataFrame, fmt="{:,.3g}") -> str:

@@ -3,9 +3,8 @@ import math
 from pathlib import Path
 
 import numpy as np
-import pytest
 
-from eip8483 import arrivals
+from eip8483.inputs import Timeline
 
 ROOT = Path(__file__).resolve().parents[1]
 S = json.loads((ROOT / "inputs" / "scenarios.json").read_text())
@@ -54,15 +53,13 @@ def test_fee_grid():
     g = S["F_const_grid_eth"]
     assert g[0] == 0 and g == sorted(g) and len(set(g)) == len(g)
     assert S["F_const_reference_eth"] == 0.0005 and 0.0005 in g
-    assert 0.09 <= g[-1] <= 0.11
+    assert g[-1] < max(S["C_H_eth"].values())  # up to just below the highest C_H, where the window turns
 
 
-def test_profiles_valid_everywhere():
-    assert S["arrival_central"] in {p["name"] for p in S["arrival_profiles"]}
-    for p in S["arrival_profiles"]:
-        for tl in S["timelines"]:
-            T = arrivals.Timeline.from_dict(tl)
-            assert arrivals.cdf(p, T, T.t_M) == pytest.approx(1.0)
+def test_timelines_and_pre_activation_share():
+    T = Timeline.from_dict(next(t for t in S["timelines"] if t["central"]))
+    assert (T.t_A, T.t_M) == (30 * 7200, 120 * 7200)
+    assert 0 < S["pre_activation_share"] < 1
 
 
 def test_N_H_matches_validators():

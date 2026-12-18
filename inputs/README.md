@@ -13,7 +13,7 @@ Small, committed files that steps 1 and 2 produce and steps 3 and 4 read. Each i
 | `validators.json` | `scripts/s1d_validator_count.py` | dated eligible-validator count |
 | `references/glamsterdam_*` | `scripts/s1e_block_calibration.py` | block-model calibration: arrivals per unit demand, $\kappa$, headroom classes, tip curve |
 | `references/adversarial-analysis_f7bab75.md` | copied | the EIP's own adversarial analysis, for cross-checks |
-| `scenarios.json` | `scripts/s2_scenarios.py` | budgets, $C_H$ values with the miss costs behind them and justification, targets, timelines, arrival profiles, fee grid |
+| `scenarios.json` | `scripts/s2_scenarios.py` | budgets, $C_H$ values with the miss costs behind them and justification, targets, timelines, share of validators registering before activation, fee grid and the periods it is also run at, pre-registration sweep |
 
 ## Schemas
 
@@ -48,4 +48,4 @@ Keys: `E0`, `S0`, `P0_gwei`, `N_B`, `tau_A_gwei`, `tau_H_gwei`, `base_fee_floor_
 
 ### `scenarios.json`
 
-Keys: `budgets_eth`; `C_H_eth` (`low`, `central`, `high`) with `C_H_central`, `C_H_justification` and `C_H_evidence` (`normal_registration_cost`; `miss_cost`, whose `lost_rewards_eth_by_balance` gives the $C_H$ values); `lead_time_targets_blocks` with `lead_time_central`; `timelines` (`deploy_to_activation_days`, `activation_to_deadline_days`, `central`); `demand_cases` with `demand_central`; `arrival_profiles` (piecewise-uniform segments, see `eip8483/arrivals.py`) with `arrival_central`; `F_const_reference_eth` (0.0005) and `F_const_grid_eth`; `pre_registration_days` (deployment-to-activation periods of the pre-registration sweep, 7 to 60 days); `N_H`.
+Keys: `budgets_eth`; `C_H_eth` (`low`, `central`, `high`) with `C_H_central`, `C_H_justification` and `C_H_evidence` (`normal_registration_cost`; `miss_cost`, whose `lost_rewards_eth_by_balance` gives the $C_H$ values); `lead_time_targets_blocks` with `lead_time_central`; `timelines` (`deploy_to_activation_days`, `activation_to_deadline_days`, `central`); `demand_cases` with `demand_central`; `pre_activation_share` (0.5, the share of $N_H$ registering before activation: it sets the honest records junk can overwrite and weights the honest cost); `F_const_reference_eth` (0.0005) and `F_const_grid_eth`; `pre_registration_days` (deployment-to-activation periods of the pre-registration sweep, 7 to 60 days); `fee_sweep_pre_registration_days` (periods, each one of `pre_registration_days`, at which the constant-fee grid is also run: 14 days); `N_H`.

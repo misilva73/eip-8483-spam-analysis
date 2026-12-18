@@ -20,8 +20,7 @@ import pandas as pd  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from eip8483 import arrivals  # noqa: E402
-from eip8483.answers import days, fee_interval, fmt_days, honest_cost, md_table, misses  # noqa: E402
+from eip8483.answers import days, fee_elbow, fee_interval, fmt_days, honest_cost, md_table  # noqa: E402
 from eip8483.constants import BLOCKS_PER_DAY, G, M_R, T_G  # noqa: E402
 from eip8483.inputs import POLICIES, load_inputs  # noqa: E402
 
@@ -30,7 +29,7 @@ LABEL = {"constant": "constant fee (EIP)", "gas_only": "gas only", "dynamic": "d
 COLOR = {"constant": "#257de0", "gas_only": "#f47230", "dynamic": "#00b894"}  # categorical slots 1-3
 BUDGETS = [10_000, 100_000, 500_000, 1_000_000]
 PAIR = (100_000, 1_000_000)  # budgets compared side by side
-SMALL_FEE = 0.0002  # marked on fee_tradeoff.png: the small fee the report compares with the EIP's
+PERIOD = "deployment to activation (days)"
 
 
 def write(name: str, text: str) -> None:
@@ -61,6 +60,13 @@ def log_labels(fig) -> None:
                 set_(lab[:-1] + ", log-scale)" if lab.endswith(")") else lab + " (log-scale)")
 
 
+def lead_lines(ax, inp) -> None:
+    """Dashed reference lines at the lead-time targets plus one month, labelled at the left edge."""
+    for name, b in {**inp.targets_blocks, "1 month": 30 * BLOCKS_PER_DAY}.items():
+        ax.axhline(days(b), color="#999999", lw=0.8, ls="--")
+        ax.text(0.01, days(b) * 1.12, name, color="#666666", fontsize=8, transform=ax.get_yaxis_transform())
+
+
 def style(ax) -> None:
     for axis, scale in ((ax.xaxis, ax.get_xscale()), (ax.yaxis, ax.get_yscale())):
         if scale in ("log", "symlog"):
@@ -82,8 +88,7 @@ def main() -> None:
     fd = fmt_window(inp)
     win["W_eth"] = win.W_eth.astype(int)
     ref = reference(win, inp.F_eth)
-    tl_c, prof_c = inp.timelines[inp.timeline_central], next(p for p in inp.profiles if p["name"] == inp.profile_central)
-    share_pre = float(arrivals.cdf(prof_c, tl_c, tl_c.t_A))
+    tl_c, share_pre = inp.timelines[inp.timeline_central], inp.pre_activation_share
 
     # gas and capacity per policy
     rows = []
@@ -108,23 +113,12 @@ def main() -> None:
     t["policy"] = t.policy.map(LABEL)
     t.columns = ["C_H", "policy"] + [f"{w:,} ETH" for w in BUDGETS]
     write("windows_by_CH.md", md_table(t, fd))
-    a = c[(c.demand == inp.demand_central)][["policy", "W_eth", "days", "attack", "B_h_gwei"]].copy()
+    a = c[(c.demand == inp.demand_central)][["policy", "W_eth", "days", "attack", "B_h_gwei", "B_pre_gwei", "honest_pre_cost_eth"]].copy()
     a["policy"], a["days"] = a.policy.map(LABEL), a.days.map(fd)
     a["attack"] = a.attack.str.replace("junk", "spam")  # report wording; the model keeps its own labels
-    write("attacks.md", md_table(a.rename(columns={"W_eth": "budget (ETH)", "days": "window (days)", "B_h_gwei": "held base fee (gwei)"}), "{:,.3g}"))
-
-    # extra deadline misses
-    rows = []
-    for _, r in c[c.W_eth.isin(BUDGETS)].iterrows():
-        for tn, tl in inp.timelines.items():
-            for p in inp.profiles:
-                rows.append(dict(demand=r.demand, policy=LABEL[r.policy], W_eth=r.W_eth, timeline=tn, profile=p["name"],
-                                 misses=float(misses(r.delta_blocks, p, tl, inp.N_H))))
-    m = pd.DataFrame(rows)
-    m.to_csv(RES / "s4_misses.csv", index=False)
-    t = m[m.demand == inp.demand_central].pivot_table(index=["timeline", "profile", "policy"], columns="W_eth", values="misses")[BUDGETS]
-    t.columns = [f"{w:,} ETH" for w in BUDGETS]
-    write("misses.md", md_table(t.reset_index(), "{:,.0f}"))
+    write("attacks.md", md_table(a.rename(columns={"W_eth": "budget (ETH)", "days": "window (days)", "B_h_gwei": "held base fee (gwei)",
+                                                   "B_pre_gwei": "pre-spam base fee (gwei)",
+                                                   "honest_pre_cost_eth": "honest registration before activation (ETH)"}), "{:,.3g}"))
 
     # honest cost without an attack
     rows = []
@@ -135,32 +129,37 @@ def main() -> None:
                          "after activation (ETH)": h["cost_post_eth"], f"all {inp.N_H:,} validators (ETH)": inp.N_H * h["cost_avg_eth"],
                          "of which fees (ETH)": inp.N_H * h["fee_avg_eth"]})
     write("honest_cost.md", md_table(pd.DataFrame(rows), "{:,.3g}"))
-    # total paid by all honest registrations at each constant fee, central demand (fee 0 is gas-only); also on fee_tradeoff.png
+    # total paid by all honest registrations at each constant fee, central demand (fee 0 is gas-only)
     B0 = inp.demand_cases[inp.demand_central].B0_wei
     paid = lambda F: inp.N_H * honest_cost(inp, "gas_only" if F == 0 else "constant", F, B0, share_pre)["cost_avg_eth"]  # noqa: E731
     fc = pd.DataFrame({"fee (ETH)": inp.F_grid_eth, f"paid by {inp.N_H:,} honest registrations (ETH)": [paid(F) for F in inp.F_grid_eth]})
     fc.to_csv(RES / "s4_fee_cost.csv", index=False)
     write("fee_cost.md", md_table(fc, lambda v: plain(v) if v < 1 else f"{v:,.1f}"))  # fees below 1 ETH, totals above
 
-    # which constant fee keeps the window under the target
-    cf = win[~win.sensitivity & (win.policy == "constant")]
+    # which constant fee keeps the window under the target, with the contract deployed 30 (central timeline) or fewer days
+    # before activation
+    periods = [tl_c.t_A / BLOCKS_PER_DAY, *inp.fee_sweep_pre_registration_days]
+    fr = pd.read_csv(RES / "s3_fee_pre_registration.csv").assign(W_eth=lambda d: d.W_eth.astype(int), days=lambda d: days(d.delta_blocks))
+    cf = pd.concat([win[~win.sensitivity & (win.policy == "constant")].assign(pre_registration_days=periods[0]), fr])
     rows = []
-    for (d, C, W), sub in cf.groupby(["demand", "C_H", "W_eth"]):
+    for (per, d, C, W), sub in cf.groupby(["pre_registration_days", "demand", "C_H", "W_eth"]):
         s = sub.sort_values("F_eth")
         for tn, tb in inp.targets_blocks.items():
             r = fee_interval(s.F_eth.to_numpy(), s.delta_blocks.to_numpy(), tb, inp.C_H_eth[C])
-            rows.append(dict(demand=d, C_H=C, W_eth=W, target=tn, **r,
+            rows.append(dict(pre_registration_days=per, demand=d, C_H=C, W_eth=W, target=tn, **r,
                              best_F_eth=float(s.F_eth.iloc[np.argmin(s.delta_blocks.to_numpy())]),
                              best_days=float(s.days.min()), ref_days=float(s.days[np.isclose(s.F_eth, inp.F_eth)].iloc[0])))
-    fs = pd.DataFrame(rows)
+    fs = pd.DataFrame(rows).sort_values("pre_registration_days", ascending=False, kind="stable")  # central timeline first
     fs.to_csv(RES / "s4_fee_choice.csv", index=False)
     t = fs[(fs.demand == inp.demand_central) & (fs.W_eth.isin(PAIR))]
-    t = t.pivot_table(index=["C_H", "W_eth"], columns="target", values="interval", aggfunc="first")[list(inp.targets_blocks)]
-    write("fee_choice.md", md_table(t.reset_index()))
-    t = fs[(fs.target == inp.target_central)][["demand", "C_H", "W_eth", "best_F_eth", "best_days", "ref_days"]].drop_duplicates()
+    t = t.pivot_table(index=["pre_registration_days", "C_H", "W_eth"], columns="target", values="interval", aggfunc="first")[list(inp.targets_blocks)]
+    t = t.reset_index().sort_values("pre_registration_days", ascending=False, kind="stable")
+    write("fee_choice.md", md_table(t.rename(columns={"pre_registration_days": PERIOD})))
+    t = fs[(fs.target == inp.target_central)][["pre_registration_days", "demand", "C_H", "W_eth", "best_F_eth", "best_days", "ref_days"]].drop_duplicates()
     t = t[t.W_eth.isin(BUDGETS)].assign(best_days=lambda d: d.best_days.map(fd), ref_days=lambda d: d.ref_days.map(fd))
-    write("fee_best.md", md_table(t.rename(columns={"best_F_eth": "fee with shortest window (ETH)", "best_days": "its window (days)",
-                                                    "ref_days": "window at 0.0005 ETH (days)"}), "{:,.3g}"))
+    write("fee_best.md", md_table(t.rename(columns={"pre_registration_days": PERIOD, "best_F_eth": "fee with shortest window (ETH)",
+                                                    "best_days": "its window (days)", "ref_days": "window at 0.0005 ETH (days)"}), "{:,.3g}"))
+    fee_elbows(inp, cf, periods, paid, fd)
 
     # elasticity sensitivity and pre-activation feasibility
     s = win[win.sensitivity & (win.C_H == inp.C_H_central)]
@@ -172,8 +171,10 @@ def main() -> None:
     write("elasticity.md", md_table(t, fd))
     pre = pd.read_csv(RES / "s3_pre_activation.csv")
     pre["policy"] = pre.policy.map(LABEL)
-    write("pre_activation.md", md_table(pre.rename(columns={"per_block_max": "spam per block under the state target",
-                                                            "per_block_needed": "spam per block needed", "delta_blocks": "window (blocks)"})))
+    write("pre_activation.md", md_table(pre.rename(columns={
+        "per_block_max": "most spam per block (stationary)", "per_block_needed": "spam per block needed",
+        "B_pre_gwei": "base fee held (gwei)", "records": "spam written", "cost_eth": "its cost (ETH)", "delta_blocks": "window (blocks)"})))
+    pre_spam_table(inp)
 
     # figures
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), sharey=True)
@@ -182,9 +183,7 @@ def main() -> None:
             band = ref[(ref.policy == p) & (ref.C_H == C)].pivot_table(index="W_eth", columns="demand", values="days")
             ax.fill_between(band.index, band.min(axis=1), band.max(axis=1), color=COLOR[p], alpha=0.12, lw=0)
             ax.plot(band.index, band[inp.demand_central], color=COLOR[p], lw=2, label=LABEL[p])
-        for tn, tb in inp.targets_blocks.items():
-            ax.axhline(days(tb), color="#999999", lw=0.8, ls="--")
-            ax.text(BUDGETS[0] * 1.05, days(tb) * 1.12, tn, color="#666666", fontsize=8)
+        lead_lines(ax, inp)
         ax.set(xscale="log", yscale="log", title=f"C_H = {inp.C_H_eth[C]:g} ETH", xlabel="attacker budget (ETH)")
         style(ax)
     axes[0].set_ylabel("exposure window (days)")
@@ -208,23 +207,29 @@ def main() -> None:
     log_labels(fig)
     fig.savefig(FIG / "attack_paths.png", dpi=150)
 
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), sharey=True)
-    for ax, C in zip(axes, inp.C_H_eth):
-        for W, col in zip(PAIR, ("#257de0", "#f47230")):
-            band = cf[(cf.C_H == C) & (cf.W_eth == W) & (cf.F_eth > 0)].pivot_table(index="F_eth", columns="demand", values="days")
-            band = band[np.isfinite(band).all(axis=1)]
-            ax.fill_between(band.index, band.min(axis=1), band.max(axis=1), color=col, alpha=0.12, lw=0)
-            s = cf[(cf.demand == inp.demand_central) & (cf.C_H == C) & (cf.W_eth == W) & (cf.F_eth > 0)].sort_values("F_eth")
-            s = s[np.isfinite(s.days)]
-            ax.plot(s.F_eth, s.days, color=col, lw=2, marker="o", ms=4, label=f"budget {W:,} ETH")
-        ax.axvline(inp.F_eth, color="#666666", lw=0.8)
-        ax.text(inp.F_eth * 1.1, 0.97, "EIP fee", color="#666666", fontsize=8, transform=ax.get_xaxis_transform(), va="top")
-        ax.axhline(days(inp.targets_blocks[inp.target_central]), color="#999999", lw=0.8, ls="--")
-        ax.text(1.1e-5, days(inp.targets_blocks[inp.target_central]) * 1.12, inp.target_central, color="#666666", fontsize=8)
-        ax.set(xscale="log", yscale="log", title=f"C_H = {inp.C_H_eth[C]:g} ETH", xlabel="constant fee (ETH)")
-        style(ax)
-    axes[0].set_ylabel("exposure window (days)")
-    axes[0].legend(frameon=False, fontsize=9)
+    shades = dict(zip(inp.C_H_eth, ("#84b9f3", "#257de0", "#0e3d7e")))  # one hue, light to dark with C_H
+    W_ends = (int(inp.budgets_eth[0]), int(inp.budgets_eth[-1]))  # smallest and largest budget
+    fig, axes = plt.subplots(len(periods), 2, figsize=(12, 3.2 * len(periods)), sharex=True, sharey=True, squeeze=False)
+    for row, per in zip(axes, periods):
+        c_ = cf[(cf.pre_registration_days == per) & (cf.F_eth > 0)]
+        for ax, W in zip(row, W_ends):
+            for C, C_eth in inp.C_H_eth.items():
+                band = c_[(c_.C_H == C) & (c_.W_eth == W)].pivot_table(index="F_eth", columns="demand", values="days")
+                band = band[np.isfinite(band).all(axis=1)]
+                ax.fill_between(band.index, band.min(axis=1), band.max(axis=1), color=shades[C], alpha=0.12, lw=0)
+                s = c_[(c_.demand == inp.demand_central) & (c_.C_H == C) & (c_.W_eth == W)].sort_values("F_eth")
+                s = s[np.isfinite(s.days)]
+                ax.plot(s.F_eth, s.days, color=shades[C], lw=2, marker="o", ms=4, label=f"C_H = {C_eth:g} ETH")
+            ax.axvline(inp.F_eth, color="#666666", lw=0.8)
+            ax.text(inp.F_eth * 1.1, 0.97, "EIP fee", color="#666666", fontsize=8, transform=ax.get_xaxis_transform(), va="top")
+            lead_lines(ax, inp)
+            ax.set(xscale="log", yscale="log", title=f"pre-registration time {per:g} days, attacker budget {W:,} ETH")
+            ax.title.set_fontsize(10)
+            style(ax)
+        row[0].set_ylabel("exposure window (days)")
+    for ax in axes[-1]:
+        ax.set_xlabel("constant fee (ETH)")
+    axes[0, 0].legend(frameon=False, fontsize=9, loc="lower left")
     fig.tight_layout()
     log_labels(fig)
     fig.savefig(FIG / "delta_vs_fee.png", dpi=150)
@@ -253,35 +258,61 @@ def main() -> None:
     log_labels(fig)
     fig.savefig(FIG / "constant_vs_dynamic.png", dpi=150)
 
-    # what honest validators pay for the protection each constant fee buys
-    shades = dict(zip(inp.C_H_eth, ("#84b9f3", "#257de0", "#0e3d7e")))  # one hue, light to dark with C_H
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.4), sharey=True)
-    for ax, W in zip(axes, PAIR):
-        for C, C_eth in inp.C_H_eth.items():
-            s = cf[(cf.demand == inp.demand_central) & (cf.C_H == C) & (cf.W_eth == W)].sort_values("F_eth")
-            s = s[np.isfinite(s.days)]
-            cost = np.array([paid(F) for F in s.F_eth])
-            ax.plot(cost, s.days, color=shades[C], lw=2, marker="o", ms=4, label=f"C_H = {C_eth:g} ETH")
-            ref_pt = np.isclose(s.F_eth, inp.F_eth)
-            ax.plot(cost[ref_pt], s.days[ref_pt], "o", ms=10, mfc="none", mec="#191919", mew=1.5)
-            small = np.isclose(s.F_eth, SMALL_FEE)
-            ax.plot(cost[small], s.days[small], "s", ms=9, mfc="none", mec="#191919", mew=1.5)
-        ax.axhline(days(inp.targets_blocks[inp.target_central]), color="#999999", lw=0.8, ls="--")
-        ax.set(xscale="log", yscale="log", title=f"attacker budget {W:,} ETH",
-               xlabel=f"total paid by {inp.N_H:,} honest validators (ETH)")
-        style(ax)
-    axes[0].text(axes[0].get_xlim()[0] * 1.2, days(inp.targets_blocks[inp.target_central]) * 1.12, inp.target_central, color="#666666", fontsize=8)
-    axes[0].set_ylabel("exposure window (days)")
-    axes[0].plot([], [], "o", ms=10, mfc="none", mec="#191919", mew=1.5, label="EIP fee (0.0005 ETH)")
-    axes[0].plot([], [], "s", ms=9, mfc="none", mec="#191919", mew=1.5, label=f"fee of {SMALL_FEE:g} ETH")
-    axes[0].legend(frameon=False, fontsize=9)
-    fig.tight_layout()
-    log_labels(fig)
-    fig.savefig(FIG / "fee_tradeoff.png", dpi=150)
     pre_registration(inp)
     exposure_window_diagram(tl_c)
     attack_map(ref, inp)
     print(f"wrote tables to {TAB} and figures to {FIG}")
+
+
+def fee_elbows(inp, cf: pd.DataFrame, periods: list, paid, fd) -> dict:
+    """Elbow of the window-versus-total-paid curve over the constant-fee grid (answers.fee_elbow) per period, C_H and
+    budget, central demand: fee_elbow.md, and the grid up to the shortest window at the central C_H in fee_marginal.md.
+    Returns {(period, C_H, budget): elbow fee}."""
+    rows, out, marg = [], {}, {}
+    for per in periods:
+        for C in inp.C_H_eth:
+            for W in BUDGETS:
+                s = cf[(cf.pre_registration_days == per) & (cf.demand == inp.demand_central) & (cf.C_H == C) & (cf.W_eth == W)].sort_values("F_eth")
+                F, d, cost = s.F_eth.to_numpy(), s.days.to_numpy(), np.array([paid(f) for f in s.F_eth])
+                e, b = fee_elbow(cost, d)
+                r = np.flatnonzero(np.isclose(F, inp.F_eth))[0]
+                out[(per, C, W)] = F[e]
+                rows.append({PERIOD: per, "C_H": C, "budget (ETH)": W, "elbow fee (ETH)": F[e], "its window (days)": d[e],
+                             "paid at the elbow (ETH)": cost[e], "window at 0.0005 ETH (days)": d[r], "paid at 0.0005 ETH (ETH)": cost[r],
+                             "shortest window (days)": d[b], "its fee (ETH)": F[b]})
+                if C == inp.C_H_central and W in PAIR:
+                    marg[f"{per:g} days, {W:,} ETH"] = {f: (f"**{fd(x)}**" if i == e else fd(x)) for i, (f, x) in enumerate(zip(F[: b + 1], d[: b + 1]))}
+    t = pd.DataFrame(rows)
+    t.to_csv(RES / "s4_fee_elbow.csv", index=False)
+    for c in ("its window (days)", "window at 0.0005 ETH (days)", "shortest window (days)"):
+        t[c] = t[c].map(fd)
+    write("fee_elbow.md", md_table(t, lambda v: plain(v) if v < 1 else f"{v:,.0f}"))
+    m = pd.DataFrame(marg).sort_index().fillna("")
+    m.insert(0, f"paid by {inp.N_H:,} honest registrations (ETH)", [f"{paid(f):,.0f}" for f in m.index])
+    write("fee_marginal.md", md_table(m.rename_axis("fee (ETH)").reset_index(), lambda v: plain(v))
+          + "\nWindows in days; the bold cell is the elbow (fee_elbow.md).\n")
+    return out
+
+
+PRE_SPAM_GWEI = (0.0159, 0.1, 1.585, 10, 63.1, 1000)  # pre-spam levels shown besides B0 (nearest run level)
+
+
+def pre_spam_table(inp) -> None:
+    """Pre-spam before activation (results/s3_pre_spam.csv) at the base fee it holds, B0 and a few levels, per demand case."""
+    ps = pd.read_csv(RES / "s3_pre_spam.csv")
+    ps = ps[ps.epsilon == ps.demand.map({d: c.epsilon for d, c in inp.demand_cases.items()})]  # without the elasticity runs
+    rows = []
+    for d in inp.demand_cases:
+        s = ps[ps.demand == d].reset_index(drop=True)
+        near = {int(np.argmin(abs(np.log(s.B_pre_gwei / b)))) for b in PRE_SPAM_GWEI if b > s.B_pre_gwei.iloc[0]}
+        rows.append(s.loc[sorted({0} | near)])
+    t = pd.concat(rows)[["demand", "B_pre_gwei", "records_per_block", "records", "gas_cost_per_record_eth", "drain_days"]]
+    t["records"] = t.records / 1e6
+    write("pre_spam.md", md_table(t.rename(columns={
+        "B_pre_gwei": "B_pre (gwei)", "records_per_block": "records per block",
+        "records": f"records over {inp.timelines[inp.timeline_central].t_A / BLOCKS_PER_DAY:g} days (M)",
+        "gas_cost_per_record_eth": "gas per record (ETH)", "drain_days": "drain (days)"}),
+        lambda v: np.format_float_positional(v, precision=3, unique=False, fractional=False, trim="-")))
 
 
 def pre_registration(inp) -> None:
@@ -311,9 +342,12 @@ def pre_registration(inp) -> None:
         ax.axvline(tl.t_A / BLOCKS_PER_DAY, color="#666666", lw=0.8)
         ax.text(tl.t_A / BLOCKS_PER_DAY + 0.8, 0.97, "central timeline", color="#666666", fontsize=8,
                 transform=ax.get_xaxis_transform(), va="top")
-        ax.axhline(days(inp.targets_blocks["1 week"]), color="#999999", lw=0.8, ls="--")
-        ax.text(grid[-1], days(inp.targets_blocks["1 week"]) * 0.93, "1 week", color="#666666", fontsize=8, ha="right", va="top")
-        ax.set(title=f"C_H = {inp.C_H_eth[C]:g} ETH", xlabel="time from deployment to activation (days)", xticks=grid, ylim=(0, None))
+        week = days(inp.targets_blocks["1 week"])
+        ax.axhline(week, color="#999999", lw=0.8, ls="--")
+        ax.text(grid[-1], week - 0.6, "1 week", color="#666666", fontsize=8, ha="right", va="top")
+        ax.axhline(30, color="#999999", lw=0.8, ls="--")
+        ax.text(grid[0], 30.6, "1 month", color="#666666", fontsize=8, va="bottom")  # left, clear of the rising lines
+        ax.set(title=f"C_H = {inp.C_H_eth[C]:g} ETH", xlabel="pre-registration time (days)", xticks=grid, ylim=(0, None))
         style(ax)
     axes[0].set_ylabel("exposure window (days)")
     axes[0].legend(frameon=False, fontsize=9, loc="upper left")
@@ -327,9 +361,8 @@ ATTACK = {"burst": ("B", "burst", "#f2a600"), "rebuild": ("R", "rebuild", "#6a4c
 
 
 def attack_kind(name: str) -> str:
-    """Collapse the model's attack labels to the four kinds in the report: drop where the spam is written, merge fee lockouts."""
-    base = name.split(" (")[0]
-    return "lockout" if base == "dynamic-fee lockout" else base
+    """Collapse the model's attack labels to the four kinds in the report: drop where the spam is written."""
+    return name.split(" (")[0]
 
 
 def attack_map(ref: pd.DataFrame, inp) -> None:

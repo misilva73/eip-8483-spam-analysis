@@ -109,83 +109,7 @@
   ],
   "demand_central": "central",
   "demand_cases_source": "inputs/demand_cases.csv",
-  "arrival_profiles": [
-    {
-      "name": "uniform",
-      "central": true,
-      "description": "Half of N_H registers uniformly between deployment and activation, the other half uniformly between activation and the deadline.",
-      "params": {
-        "segments": [
-          {
-            "start": "deployment",
-            "end": "activation",
-            "share": 0.5
-          },
-          {
-            "start": "activation",
-            "end": "deadline",
-            "share": 0.5
-          }
-        ]
-      }
-    },
-    {
-      "name": "late_rush",
-      "central": false,
-      "description": "Stress profile: 20% register uniformly before activation, 50% uniformly from activation to one week before the deadline, 20% uniformly in the last week but one day, and 10% uniformly in the last day. 30% register in the last week (about 8x uniform at 30/90) and 10% in the last day (about 18x).",
-      "params": {
-        "segments": [
-          {
-            "start": "deployment",
-            "end": "activation",
-            "share": 0.2
-          },
-          {
-            "start": "activation",
-            "end": "deadline-7d",
-            "share": 0.5
-          },
-          {
-            "start": "deadline-7d",
-            "end": "deadline-1d",
-            "share": 0.2
-          },
-          {
-            "start": "deadline-1d",
-            "end": "deadline",
-            "share": 0.1
-          }
-        ]
-      }
-    }
-  ],
-  "arrival_central": "uniform",
-  "arrival_shares_in_last": {
-    "uniform@30/90": {
-      "last_1_block": 1e-06,
-      "last_1_hour": 0.000231,
-      "last_1_day": 0.005556,
-      "last_1_week": 0.038889
-    },
-    "uniform@30/30": {
-      "last_1_block": 2e-06,
-      "last_1_hour": 0.000694,
-      "last_1_day": 0.016667,
-      "last_1_week": 0.116667
-    },
-    "late_rush@30/90": {
-      "last_1_block": 1.4e-05,
-      "last_1_hour": 0.004167,
-      "last_1_day": 0.1,
-      "last_1_week": 0.3
-    },
-    "late_rush@30/30": {
-      "last_1_block": 1.4e-05,
-      "last_1_hour": 0.004167,
-      "last_1_day": 0.1,
-      "last_1_week": 0.3
-    }
-  },
+  "pre_activation_share": 0.5,
   "F_const_reference_eth": 0.0005,
   "F_const_grid_eth": [
     0.0,
@@ -213,7 +137,12 @@
     0.03,
     0.05,
     0.07,
-    0.1
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.5,
+    0.7
   ],
   "pre_registration_days": [
     7,
@@ -223,16 +152,19 @@
     45,
     60
   ],
+  "fee_sweep_pre_registration_days": [
+    14
+  ],
   "N_H": 1000000,
   "N_H_snapshot": 677699,
-  "N_H_note": "Snapshot of 677,699 eligible validators (inputs/validators.json) rounded up to 1,000,000; N_H does not affect any exposure window.",
+  "N_H_note": "Snapshot of 677,699 eligible validators (inputs/validators.json) rounded up to 1,000,000; N_H x pre_activation_share is the honest records written before activation, which junk can overwrite and which drain before the attacker's own records can be reused.",
   "N_H_range": {
     "low": 500000,
     "high": 1000000
   },
   "provenance": {
     "script": "scripts/s2_scenarios.py",
-    "generated_utc": "2026-12-17T14:49:06Z",
+    "generated_utc": "2026-12-18T10:17:53Z",
     "contract": "ethereum/sys-asm#62 at bc5fa024 (ethereum/EIPs#12927)",
     "validators_snapshot": "inputs/validators.json, slot 15852928 (2026-12-12)",
     "sources": [
@@ -240,7 +172,6 @@
       "Registration workstream report https://hackmd.io/hrc20b1QRpiWGMpSlNS3aw (fetched 2026-12-12): remaining BLS validators are ejected at the migration fork; gas table",
       "Constant-fee PR https://github.com/ethereum/EIPs/pull/12906 and its adversarial-analysis.md (fetched 2026-12-12 via api.github.com; no review comments yet, 2 issue comments)",
       "Consensus specs: BASE_REWARD_FACTOR 64, MIN_VALIDATOR_WITHDRAWABILITY_DELAY 256 epochs, MAX_WITHDRAWALS_PER_PAYLOAD 16, Electra churn limit"
-    ],
-    "late_rush_basis": "stress assumption; no Ethereum precedent for a hard per-validator deadline was found"
+    ]
   }
 }
