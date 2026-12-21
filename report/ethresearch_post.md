@@ -32,7 +32,7 @@ We measure each attack by the **delay** it causes: how much later an honest regi
 
 The exposure window tells validators how early they must register. This means that **a registration submitted more than $\Delta(W)$ before the deadline is processed in time**, whatever the attacker does. One submitted later can miss it.
 
-![Registration timeline from deployment to deadline, with the exposure window shaded before the deadline](figures/exposure_window.png)
+![Registration timeline from deployment to deadline, with the exposure window shaded before the deadline](https://raw.githubusercontent.com/misilva73/eip-8483-spam-analysis/main/report/figures/exposure_window.png)
 
 ## The attacks we test
 
@@ -114,7 +114,7 @@ For each attacker budget, the table shows how much lead time a validator needs u
 
 The figure below shows the same windows across the full range of budgets, with one panel per spending limit. The lines show the central demand case, and the shaded bands span the low and high demand cases.
 
-![Exposure window against attacker budget for each policy, one panel per validator spending limit](figures/delta_vs_budget.png)
+![Exposure window against attacker budget for each policy, one panel per validator spending limit](https://raw.githubusercontent.com/misilva73/eip-8483-spam-analysis/main/report/figures/delta_vs_budget.png)
 
 Three mechanisms explain these lead times:
 
@@ -126,7 +126,7 @@ Three mechanisms explain these lead times:
 
 The worst attack depends on the policy, on how much validators will pay and on network demand. The figure below shows which attack sets the window in every scenario we tested, with one panel per policy. Each row is a spending limit and demand case, and each column an attacker budget. The colour and letter in each cell give the attack: B for the burst, R for the rebuild, L for the lockout and LS for the lockout with spam.
 
-![Which attack sets the exposure window, for each policy, spending limit, demand case and attacker budget](figures/attack_map.png)
+![Which attack sets the exposure window, for each policy, spending limit, demand case and attacker budget](https://raw.githubusercontent.com/misilva73/eip-8483-spam-analysis/main/report/figures/attack_map.png)
 
 The map has one main message: **consolidation spam is so cheap that only the dynamic fee stops the attacker from spamming.**
 
@@ -158,7 +158,7 @@ The table shows the lead time a validator needs at central demand.
 | | Gas only | 5d1h | 9d18h | 14d2h | 20d1h | 29d12h | 37d22h |
 | | Dynamic fee | 17h32min | 17h32min | 17h32min | 17h32min | 17h32min | 17h32min |
 
-![Exposure window against 1M ETH by time from deployment to activation, one panel per validator spending limit](figures/pre_registration.png)
+![Exposure window against 1M ETH by time from deployment to activation, one panel per validator spending limit](https://raw.githubusercontent.com/misilva73/eip-8483-spam-analysis/main/report/figures/pre_registration.png)
 
 - **As expected, the period does not change the dynamic fee's lead time.** Under the dynamic fee the attacker does not spam, so it has nothing to prepare before activation. Its window depends only on what validators are willing to pay.
 - **For the other two policies, the shorter the period, the shorter the window, almost linearly.** Against large attackers, the spam prepared before activation sets the window, and every extra day of preparation adds roughly the same amount of spam. The window therefore grows steadily with the period, in almost every case we tested.
@@ -178,7 +178,7 @@ At low fees, the first effect wins and the window shrinks as the fee rises. At h
 
 The figure below shows the window against the constant fee for the smallest and largest attackers we test, with 10k ETH (left) and 1M ETH (right), and with 30 days (top) and 14 days (bottom) of pre-registration. Each line is one spending limit. The lines show the central demand case, and the shaded bands span the low and high demand cases. The vertical line marks the EIP's fee of 0.0005 ETH.
 
-![Exposure window against the constant fee, one line per spending limit, for the smallest and largest budgets and two pre-registration times](figures/delta_vs_fee.png)
+![Exposure window against the constant fee, one line per spending limit, for the smallest and largest budgets and two pre-registration times](https://raw.githubusercontent.com/misilva73/eip-8483-spam-analysis/main/report/figures/delta_vs_fee.png)
 
 **How the fee changes the lead time depends on the attacker's budget.**
 
@@ -208,4 +208,4 @@ The figure below shows the window against the constant fee for the smallest and 
 
 ## Reproducing the analysis
 
-Code, inputs, the [model description](https://github.com/misilva73/eip-8483-spam-analysis/blob/main/MODEL.md) and the [full report](https://github.com/misilva73/eip-8483-spam-analysis/blob/main/report/final_report.md) are in [misilva73/eip-8483-spam-analysis](https://github.com/misilva73/eip-8483-spam-analysis). Running `bash run_all.sh` regenerates every result from the committed inputs.
+Code, inputs, the [model description](https://github.com/misilva73/eip-8483-spam-analysis/blob/main/MODEL.md) and the [full report](https://github.com/misilva73/eip-8483-spam-analysis/blob/main/report/final_report.md) are in [misilva73/eip-8483-spam-analysis](https://github.com/misilva73/eip-8483-spam-analysis). Running [`bash run_all.sh`](https://github.com/misilva73/eip-8483-spam-analysis/blob/main/run_all.sh) regenerates every result from the committed inputs.
