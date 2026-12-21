@@ -1,11 +1,11 @@
-| demand | policy | 100 ETH | 500 ETH | 1,000 ETH | 5,000 ETH |
+| demand | policy | 10,000 ETH | 100,000 ETH | 500,000 ETH | 1,000,000 ETH |
 | --- | --- | --- | --- | --- | --- |
-| central | constant fee (EIP) | 0.25 | 1.2 | 2 | 9.2 |
-| central | dynamic fee | 0.037 | 0.39 | 0.82 | 4.2 |
-| central | gas only | 123 | 175 | 181 | 199 |
-| high | constant fee (EIP) | 0.23 | 0.82 | 1.4 | 6.2 |
-| high | dynamic fee | 0.083 | 0.57 | 1.1 | 5.5 |
-| high | gas only | 1.9 | 8.9 | 18 | 89 |
-| low | constant fee (EIP) | 0.32 | 1.4 | 2.7 | 11 |
-| low | dynamic fee | 0.033 | 0.34 | 0.71 | 3.7 |
-| low | gas only | 271 | 284 | 290 | 297 |
+| central | constant fee (EIP) | 0.759 | 7.5 | 15.5 | 20.7 |
+| central | dynamic fee | 0.107 | 1.08 | 5.42 | 10.8 |
+| central | gas only | 13.5 | 17.1 | 20.3 | 22.8 |
+| high | constant fee (EIP) | 0.45 | 4.47 | 10.8 | 17.1 |
+| high | dynamic fee | 0.133 | 1.32 | 6.62 | 13.2 |
+| high | gas only | 4.08 | 11.2 | 17.1 | 19.1 |
+| low | constant fee (EIP) | 0.894 | 8.72 | 18 | 22.2 |
+| low | dynamic fee | 0.0978 | 0.992 | 4.96 | 9.93 |
+| low | gas only | 17.6 | 19.9 | 21.9 | 25.2 |

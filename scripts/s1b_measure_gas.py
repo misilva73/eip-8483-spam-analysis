@@ -15,11 +15,6 @@ request the contract accepts: a 128-byte consolidation of zero bytes, which need
 possession. It goes through a relay contract that holds one request and calls the predeploy with it
 many times, so the transaction base and the EIP-7976 calldata floor are paid once per transaction;
 per-request values are marginal costs.
-
-For the scenario of a contract without consolidations, junk is the cheapest registration instead
-(attacker_reg_*): one signed request with zero keys, replayed. Its record keeps three non-zero words;
-an attacker grinding the key (2^32 hashes) keeps two, so the cost of one non-zero word, measured on
-consolidations, is subtracted.
 """
 
 from __future__ import annotations
@@ -33,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "evm"))
 
 import harness as H  # noqa: E402
-from pq_requests import JUNK, JUNK_ONE_MORE_WORD, consolidation, honest_request, junk_registration, junk_request, registration  # noqa: E402
+from pq_requests import JUNK, consolidation, honest_request, junk_request, registration  # noqa: E402
 
 FEE, M_R, T_G = 500_000_000_000_000, 1024, 100_000_000
 TX_EXEC_CAP = 16_777_216
@@ -120,13 +115,6 @@ def policy_block(c: bytes, fee: int) -> dict:
         "attacker_own": marginal(c, JUNK, fee, "own"),
         "attacker_honest": marginal(c, JUNK, fee, "honest"),
     }
-    jr = junk_registration()
-    for prior, k in ((None, "new"), ("own", "own"), ("honest", "honest")):
-        m = marginal(c, jr, fee, prior)
-        if prior != "own":  # over identical records the extra word is a no-op too
-            more, base = marginal(c, JUNK_ONE_MORE_WORD, fee, prior), out[f"attacker_{k}"]
-            m = {x: v - (more[x] - base[x]) if x in "gse" else v for x, v in m.items()}
-        out[f"attacker_reg_{k}"] = m
     out["tail_extra"] = {k: out["honest_first_queue_empty"][k] - out["honest"][k] for k in "gse"}
     return out
 
@@ -189,9 +177,6 @@ def main() -> None:
             "attacker_new": "replayed junk consolidation (128 zero bytes) into empty slots (before activation, or past the queue's high-water mark)",
             "attacker_own": "replayed junk over the attacker's own identical earlier records",
             "attacker_honest": "replayed junk over honest registration records",
-            "attacker_reg_new": "as attacker_new, for junk registrations (zero keys, one signature replayed; scenario without consolidations)",
-            "attacker_reg_own": "as attacker_own, for junk registrations",
-            "attacker_reg_honest": "as attacker_honest, for junk registrations",
         },
         "policies": {"constant": const, "gas_only": gas_only, "dynamic": dynamic},
         "dynamic_overhead": over,

@@ -180,8 +180,8 @@ def main() -> None:
             "remaining ~650k 0x00/0x01 validators to 0x02, which registration requires, is the obvious "
             "moment for operators to consolidate, which pushes N_H down. Low 500k assumes substantial "
             "consolidation; high 1,000,000 is the round figure the EIP's adversarial analysis uses and "
-            "covers net growth. N_H only scales deadline misses and total honest fees linearly; it does "
-            "not change any exposure window."
+            "covers net growth. N_H scales total honest fees linearly and sets the honest pre-activation records that junk can "
+            "overwrite (N_H times the share registering before activation)."
         ),
         "provenance": {
             "source": f"{base} (standard Beacon API, public Lodestar node run by ChainSafe)",

@@ -1,38 +1,41 @@
-| policy | budget (ETH) | hours | attack | held base fee (gwei) |
-| --- | --- | --- | --- | --- |
-| gas only | 100 | 123 | rebuild (own) | 0.0631 |
-| gas only | 150 | 146 | rebuild (own) | 0.1 |
-| gas only | 200 | 160 | rebuild (own) | 0.159 |
-| gas only | 300 | 168 | rebuild (own) | 0.251 |
-| gas only | 500 | 175 | rebuild (own) | 0.398 |
-| gas only | 700 | 181 | rebuild (own) | 0.631 |
-| gas only | 1,000 | 181 | rebuild (own) | 0.631 |
-| gas only | 1,500 | 186 | rebuild (own) | 1 |
-| gas only | 2,000 | 192 | rebuild (own) | 1.92 |
-| gas only | 3,000 | 195 | rebuild (own) | 2.51 |
-| gas only | 4,000 | 198 | rebuild (own) | 3.87 |
-| gas only | 5,000 | 199 | rebuild (own) | 3.98 |
-| dynamic fee | 100 | 0.0367 | lockout | 54.4 |
-| dynamic fee | 150 | 0.0833 | lockout | 54.4 |
-| dynamic fee | 200 | 0.13 | lockout | 54.4 |
-| dynamic fee | 300 | 0.22 | lockout | 54.4 |
-| dynamic fee | 500 | 0.393 | lockout | 54.4 |
-| dynamic fee | 700 | 0.563 | lockout | 54.4 |
-| dynamic fee | 1,000 | 0.817 | lockout | 54.4 |
-| dynamic fee | 1,500 | 1.24 | lockout | 54.4 |
-| dynamic fee | 2,000 | 1.65 | lockout | 54.4 |
-| dynamic fee | 3,000 | 2.49 | lockout | 54.4 |
-| dynamic fee | 4,000 | 3.33 | lockout | 54.4 |
-| dynamic fee | 5,000 | 4.16 | lockout | 54.4 |
-| constant fee (EIP) | 100 | 0.251 | rebuild (own) | 0.0251 |
-| constant fee (EIP) | 150 | 0.378 | burst (own) | 0.1 |
-| constant fee (EIP) | 200 | 0.514 | burst (own) | 0.398 |
-| constant fee (EIP) | 300 | 0.77 | burst (own) | 2.51 |
-| constant fee (EIP) | 500 | 1.2 | rebuild (own) | 38.9 |
-| constant fee (EIP) | 700 | 1.48 | rebuild (own) | 7.7 |
-| constant fee (EIP) | 1,000 | 2 | rebuild (own) | 6.31 |
-| constant fee (EIP) | 1,500 | 2.9 | rebuild (own) | 5.42 |
-| constant fee (EIP) | 2,000 | 3.8 | rebuild (own) | 5.03 |
-| constant fee (EIP) | 3,000 | 5.61 | rebuild (own) | 5.03 |
-| constant fee (EIP) | 4,000 | 7.41 | rebuild (own) | 5.03 |
-| constant fee (EIP) | 5,000 | 9.21 | rebuild (own) | 5.03 |
+| policy | budget (ETH) | window (days) | attack | held base fee (gwei) | pre-spam base fee (gwei) | honest registration before activation (ETH) |
+| --- | --- | --- | --- | --- | --- | --- |
+| gas only | 10,000 | 13.5 | rebuild (own, pre-spam at 0.251 gwei) | 2.51 | 0.251 | 0.000177 |
+| gas only | 15,000 | 14.1 | rebuild (own, pre-spam at 0.631 gwei) | 2.51 | 0.631 | 0.000421 |
+| gas only | 20,000 | 14.7 | rebuild (own, pre-spam at 0.631 gwei) | 3.98 | 0.631 | 0.000421 |
+| gas only | 30,000 | 15.1 | rebuild (own, pre-spam at 0.631 gwei) | 10 | 0.631 | 0.000421 |
+| gas only | 50,000 | 16.1 | rebuild (own, pre-spam at 1.58 gwei) | 10 | 1.58 | 0.00103 |
+| gas only | 70,000 | 16.2 | rebuild (own, pre-spam at 1.58 gwei) | 15.8 | 1.58 | 0.00103 |
+| gas only | 100,000 | 17.1 | rebuild (own, pre-spam at 3.98 gwei) | 10 | 3.98 | 0.00257 |
+| gas only | 150,000 | 17.5 | rebuild (own, pre-spam at 3.98 gwei) | 25.1 | 3.98 | 0.00257 |
+| gas only | 200,000 | 17.7 | rebuild (own, pre-spam at 3.98 gwei) | 58.3 | 3.98 | 0.00257 |
+| gas only | 300,000 | 18.7 | rebuild (own, pre-spam at 10 gwei) | 39.8 | 10 | 0.00644 |
+| gas only | 500,000 | 20.3 | lockout + spam (own, pre-spam at 1.58 gwei) | 239 | 1.58 | 0.00103 |
+| gas only | 700,000 | 22.3 | lockout + spam (own, pre-spam at 10 gwei) | 239 | 10 | 0.00644 |
+| gas only | 1,000,000 | 22.8 | lockout + spam (own, pre-spam at 10 gwei) | 239 | 10 | 0.00644 |
+| dynamic fee | 10,000 | 0.107 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 15,000 | 0.161 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 20,000 | 0.216 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 30,000 | 0.324 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 50,000 | 0.541 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 70,000 | 0.757 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 100,000 | 1.08 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 150,000 | 1.62 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 200,000 | 2.17 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 300,000 | 3.25 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 500,000 | 5.42 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 700,000 | 7.58 | lockout | 163 | – | 0.000517 |
+| dynamic fee | 1,000,000 | 10.8 | lockout | 163 | – | 0.000517 |
+| constant fee (EIP) | 10,000 | 0.759 | rebuild (own, pre-spam at 0.00631 gwei) | 3.98 | 0.00631 | 0.000519 |
+| constant fee (EIP) | 15,000 | 1.14 | rebuild (own, pre-spam at 0.00631 gwei) | 3.98 | 0.00631 | 0.000519 |
+| constant fee (EIP) | 20,000 | 1.51 | rebuild (own, pre-spam at 0.00631 gwei) | 3.98 | 0.00631 | 0.000519 |
+| constant fee (EIP) | 30,000 | 2.26 | rebuild (own, pre-spam at 0.00631 gwei) | 3.98 | 0.00631 | 0.000519 |
+| constant fee (EIP) | 50,000 | 3.76 | rebuild (own, pre-spam at 0.0158 gwei) | 3.98 | 0.0158 | 0.000525 |
+| constant fee (EIP) | 70,000 | 5.27 | rebuild (own, pre-spam at 0.0158 gwei) | 3.98 | 0.0158 | 0.000525 |
+| constant fee (EIP) | 100,000 | 7.5 | rebuild (own, pre-spam at 0.0398 gwei) | 3.98 | 0.0398 | 0.000541 |
+| constant fee (EIP) | 150,000 | 10.9 | rebuild (own, pre-spam at 0.251 gwei) | 6.31 | 0.251 | 0.000678 |
+| constant fee (EIP) | 200,000 | 12.6 | rebuild (own, pre-spam at 1.58 gwei) | 6.31 | 1.58 | 0.00154 |
+| constant fee (EIP) | 300,000 | 14.3 | rebuild (own, pre-spam at 3.98 gwei) | 15.8 | 3.98 | 0.0031 |
+| constant fee (EIP) | 500,000 | 15.5 | rebuild (own, pre-spam at 10 gwei) | 25.1 | 10 | 0.007 |
+| constant fee (EIP) | 700,000 | 16.1 | rebuild (own, pre-spam at 10 gwei) | 81.6 | 10 | 0.007 |
+| constant fee (EIP) | 1,000,000 | 20.7 | lockout + spam (own, pre-spam at 3.98 gwei) | 231 | 3.98 | 0.0031 |

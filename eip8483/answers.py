@@ -1,19 +1,12 @@
-"""Turn exposure windows into answers (MODEL.md section 6): misses, honest cost, fee choice, tables."""
+"""Turn exposure windows into answers (MODEL.md section 6): honest cost, fee choice, tables."""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from eip8483 import arrivals
-from eip8483.constants import BLOCKS_PER_HOUR, WEI_PER_ETH
+from eip8483.constants import BLOCKS_PER_DAY, WEI_PER_ETH
 from eip8483.inputs import Inputs
-
-
-def misses(delta_blocks, profile: dict, tl: arrivals.Timeline, n_h: int):
-    """Extra deadline misses: N_H times the share registering in the last Delta blocks (infinite = everyone after deployment)."""
-    d = np.asarray(delta_blocks, dtype=float)
-    return arrivals.expected_misses(profile, tl, np.where(np.isfinite(d), np.maximum(d, 0.0), tl.t_M), n_h)
 
 
 def honest_cost(inp: Inputs, policy: str, F_eth: float, B0_wei: int, share_pre: float) -> dict:
@@ -41,6 +34,21 @@ def fee_interval(F: np.ndarray, d: np.ndarray, target: float, C_H_eth: float) ->
     return dict(F_star_eth=float(F[ok][0]), F_max_eth=float(F[ok][-1]), interval=txt)
 
 
+def fee_elbow(cost: np.ndarray, d: np.ndarray) -> tuple[int, int]:
+    """Elbow of the window-versus-cost curve (points sorted by fee): (elbow index, shortest-window index). The branch
+    runs from the first point to the shortest finite window (lowest fee on ties). The elbow is its last point whose
+    marginal return (window saved per unit cost since the previous point) is at least the branch's average return
+    (window saved per unit cost from its first to its last point). A branch of fewer than 3 points returns its last point."""
+    ok = np.flatnonzero(np.isfinite(d))
+    best = int(ok[np.argmin(d[ok])])
+    k = ok[ok <= best]
+    if len(k) < 3:
+        return best, best
+    x, y = cost[k], d[k]
+    avg = (y[0] - y[-1]) / (x[-1] - x[0])
+    return int(k[1:][-y[1:] + y[:-1] >= avg * np.diff(x)][-1]), best
+
+
 def md_table(df: pd.DataFrame, fmt="{:,.3g}") -> str:
     """Markdown table; fmt is a format string or a function for float cells."""
     f = fmt if callable(fmt) else fmt.format
@@ -57,20 +65,14 @@ def md_table(df: pd.DataFrame, fmt="{:,.3g}") -> str:
     return "\n".join(head + ["| " + " | ".join(cell(v) for v in r) + " |" for r in df.itertuples(index=False)]) + "\n"
 
 
-def fmt_hours(x: float) -> str:
-    """Two significant figures, whole hours from 100 up (no exponent)."""
-    return f"{x:,.0f}" if x >= 100 else f"{x:,.2g}"
+def fmt_days(x: float, horizon_days: float) -> str:
+    """Days to three significant figures, without an exponent; a window capped at the horizon as "≥90"."""
+    if np.isinf(x):
+        return "∞"
+    if x >= horizon_days * (1 - 1e-9):
+        return f"≥{horizon_days:g}"
+    return np.format_float_positional(x, precision=3, unique=False, fractional=False, trim="-")
 
 
-def fmt_duration(x: float) -> str:
-    """Hours as 15min, 1h12min or 89h (whole hours from 10 h up)."""
-    m = round(x * 60)
-    if m < 60:
-        return f"{m}min"
-    if x >= 10:
-        return f"{x:,.0f}h"
-    return f"{m // 60}h{m % 60}min" if m % 60 else f"{m // 60}h"
-
-
-def hours(blocks):
-    return np.asarray(blocks, dtype=float) / BLOCKS_PER_HOUR
+def days(blocks):
+    return np.asarray(blocks, dtype=float) / BLOCKS_PER_DAY

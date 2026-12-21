@@ -1,25 +1,26 @@
 {
   "budgets_eth": [
-    100,
-    150,
-    200,
-    300,
-    500,
-    700,
-    1000,
-    1500,
-    2000,
-    3000,
-    4000,
-    5000
+    10000,
+    15000,
+    20000,
+    30000,
+    50000,
+    70000,
+    100000,
+    150000,
+    200000,
+    300000,
+    500000,
+    700000,
+    1000000
   ],
   "C_H_eth": {
-    "low": 0.002,
-    "central": 0.02,
-    "high": 0.2
+    "low": 0.03,
+    "central": 0.06,
+    "high": 0.8
   },
   "C_H_central": "central",
-  "C_H_justification": "C_H is the most an honest validator pays for one registration before it waits instead. Missing the deadline means ejection at the migration fork (registration workstream report, Timeline; EIP-8483 itself leaves this to the migration fork). Ejection does not lose the stake, which goes to the withdrawal address, but the validator loses rewards while it exits, withdraws and re-enters, and pays operational cost. For a 32 ETH validator at ~2.8% APR that is about 0.013 ETH with empty queues (~5 days out: withdrawal delay, withdrawal sweep, re-deposit), ~0.03 ETH with today's 7.9-day deposit queue (~13 days), and ~0.06 ETH if 20,000 ejected validators re-enter at once (~24 days); for the mean 0x02 validator (790 ETH) it is 25x more. A rational validator facing a lockout it believes will last to the deadline should pay up to that miss cost. In practice validators pay less: a price spike looks temporary, wallets and staking tooling cap fees near normal levels, and many owners will not watch. Normal registration costs about 0.0008 ETH (260k gas at 1.1 gwei plus the 0.0005 ETH fee; at Glamsterdam's settled prices, under 0.4 gwei, the gas part is smaller still), or 0.0033 ETH at 10x that gas price. LOW 0.002 ETH: about 2.5x the normal cost; inattentive owners and tooling whose fee cap sits near normal prices. Pessimistic: makes the lockout cheapest. CENTRAL 0.02 ETH: about 25x the normal cost, between the empty-queue and today's-queue miss cost of a 32 ETH validator; an informed solo or small operator that recognises the attack but is not certain it will last. HIGH 0.2 ETH: an attentive operator paying up to its miss cost: a 32 ETH validator facing mass re-entry (0.06 ETH) plus operational cost, or a large 0x02 validator (790 ETH loses ~0.8 ETH with today's queues). Large operators register many validators but each one is ejected separately, so the per-registration willingness is the per-validator miss cost; they are also the most attentive, so they sit at the high end. Bias: the lockout window scales roughly as 1/C_H, so low C_H overstates the window. A single C_H for all validators also overstates misses for validators with higher C_H, and C_H is held fixed although it should rise as the deadline nears and the lockout looks permanent; both make the lockout result conservative (pessimistic). The ejection rule itself is TBD: if unregistered validators were instead left with BLS keys exposed to a quantum attacker, the stake would be at risk and C_H would be far higher.",
+  "C_H_justification": "C_H is the most an honest validator pays for one registration before it waits instead. Missing the deadline means ejection at the migration fork (registration workstream report, Timeline; EIP-8483 itself leaves this to the migration fork). Ejection does not lose the stake, which goes to the withdrawal address, but the validator loses rewards while it exits, withdraws and re-enters, and pays operational cost. At ~2.8% APR a 32 ETH validator loses about 0.013 ETH with empty queues (~5 days out: withdrawal delay, withdrawal sweep, re-deposit), ~0.03 ETH with today's 7.9-day deposit queue (~13 days), and ~0.06 ETH if 20,000 ejected validators re-enter at once (~24 days); the mean 0x02 validator (790 ETH) loses 25x more. Each C_H is one of these miss costs (lost_rewards_eth_by_balance): LOW 0.03 ETH: a 32 ETH validator with today's queues. CENTRAL 0.06 ETH: a 32 ETH validator under the queue stress of 20,000 ejected validators re-entering. HIGH 0.8 ETH: the mean 0x02 validator (790 ETH) with today's queues. Normal registration costs about 0.0008 ETH (260k gas at 1.1 gwei plus the 0.0005 ETH fee), far below all three. The values assume a validator facing a lockout it believes will last to the deadline pays up to its miss cost. Inattentive owners, and staking tooling whose fee cap sits near normal prices, would pay less, which would make lockouts longer. A single C_H is used for every validator, and it is held fixed although it should rise as the deadline nears and the lockout looks permanent. The ejection rule itself is still to be decided: if unregistered validators were instead left with BLS keys exposed to a quantum attacker, the stake would be at risk and C_H would be far higher.",
   "C_H_evidence": {
     "normal_registration_cost": {
       "rows": {
@@ -108,83 +109,7 @@
   ],
   "demand_central": "central",
   "demand_cases_source": "inputs/demand_cases.csv",
-  "arrival_profiles": [
-    {
-      "name": "uniform",
-      "central": true,
-      "description": "Half of N_H registers uniformly between deployment and activation, the other half uniformly between activation and the deadline.",
-      "params": {
-        "segments": [
-          {
-            "start": "deployment",
-            "end": "activation",
-            "share": 0.5
-          },
-          {
-            "start": "activation",
-            "end": "deadline",
-            "share": 0.5
-          }
-        ]
-      }
-    },
-    {
-      "name": "late_rush",
-      "central": false,
-      "description": "Stress profile: 20% register uniformly before activation, 50% uniformly from activation to one week before the deadline, 20% uniformly in the last week but one day, and 10% uniformly in the last day. 30% register in the last week (about 8x uniform at 30/90) and 10% in the last day (about 18x).",
-      "params": {
-        "segments": [
-          {
-            "start": "deployment",
-            "end": "activation",
-            "share": 0.2
-          },
-          {
-            "start": "activation",
-            "end": "deadline-7d",
-            "share": 0.5
-          },
-          {
-            "start": "deadline-7d",
-            "end": "deadline-1d",
-            "share": 0.2
-          },
-          {
-            "start": "deadline-1d",
-            "end": "deadline",
-            "share": 0.1
-          }
-        ]
-      }
-    }
-  ],
-  "arrival_central": "uniform",
-  "arrival_shares_in_last": {
-    "uniform@30/90": {
-      "last_1_block": 1e-06,
-      "last_1_hour": 0.000231,
-      "last_1_day": 0.005556,
-      "last_1_week": 0.038889
-    },
-    "uniform@30/30": {
-      "last_1_block": 2e-06,
-      "last_1_hour": 0.000694,
-      "last_1_day": 0.016667,
-      "last_1_week": 0.116667
-    },
-    "late_rush@30/90": {
-      "last_1_block": 1.4e-05,
-      "last_1_hour": 0.004167,
-      "last_1_day": 0.1,
-      "last_1_week": 0.3
-    },
-    "late_rush@30/30": {
-      "last_1_block": 1.4e-05,
-      "last_1_hour": 0.004167,
-      "last_1_day": 0.1,
-      "last_1_week": 0.3
-    }
-  },
+  "pre_activation_share": 0.5,
   "F_const_reference_eth": 0.0005,
   "F_const_grid_eth": [
     0.0,
@@ -212,18 +137,34 @@
     0.03,
     0.05,
     0.07,
-    0.1
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.5,
+    0.7
+  ],
+  "pre_registration_days": [
+    7,
+    14,
+    21,
+    30,
+    45,
+    60
+  ],
+  "fee_sweep_pre_registration_days": [
+    14
   ],
   "N_H": 1000000,
   "N_H_snapshot": 677699,
-  "N_H_note": "Snapshot of 677,699 eligible validators (inputs/validators.json) rounded up to 1,000,000; N_H does not affect any exposure window.",
+  "N_H_note": "Snapshot of 677,699 eligible validators (inputs/validators.json) rounded up to 1,000,000; N_H x pre_activation_share is the honest records written before activation, which junk can overwrite and which drain before the attacker's own records can be reused.",
   "N_H_range": {
     "low": 500000,
     "high": 1000000
   },
   "provenance": {
     "script": "scripts/s2_scenarios.py",
-    "generated_utc": "2026-12-16T10:02:47Z",
+    "generated_utc": "2026-12-18T10:17:53Z",
     "contract": "ethereum/sys-asm#62 at bc5fa024 (ethereum/EIPs#12927)",
     "validators_snapshot": "inputs/validators.json, slot 15852928 (2026-12-12)",
     "sources": [
@@ -231,7 +172,6 @@
       "Registration workstream report https://hackmd.io/hrc20b1QRpiWGMpSlNS3aw (fetched 2026-12-12): remaining BLS validators are ejected at the migration fork; gas table",
       "Constant-fee PR https://github.com/ethereum/EIPs/pull/12906 and its adversarial-analysis.md (fetched 2026-12-12 via api.github.com; no review comments yet, 2 issue comments)",
       "Consensus specs: BASE_REWARD_FACTOR 64, MIN_VALIDATOR_WITHDRAWABILITY_DELAY 256 epochs, MAX_WITHDRAWALS_PER_PAYLOAD 16, Electra churn limit"
-    ],
-    "late_rush_basis": "stress assumption; no Ethereum precedent for a hard per-validator deadline was found"
+    ]
   }
 }

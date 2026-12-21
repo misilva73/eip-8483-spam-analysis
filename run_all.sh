@@ -31,7 +31,7 @@ fi
 
 echo "== step 2: scenarios"
 $PY scripts/s2_scenarios.py
-echo "== step 3: exposure windows (block model, about 5 minutes)"
+echo "== step 3: exposure windows (block model, about 10 minutes)"
 $PY scripts/s3_windows.py
 echo "== step 4: answers, tables and figures"
 $PY scripts/s4_report.py

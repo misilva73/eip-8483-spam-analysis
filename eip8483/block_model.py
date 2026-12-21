@@ -17,8 +17,11 @@ Calibration to the simulator (inputs/references/): E0 and S0 are the simulator's
 multiplier; kappa (about 1.06) is the simulator's mean max(E, S) over mean E, added to the usage the
 base fee sees; pi(B) is the mean ordinary tip at base fee B from the trace.
 
-The attacker's gas is execution gas only (junk registrations that overwrite non-zero slots create
-no state); windows.py turns it into registrations, fees and queue length for each policy.
+The attacker's gas is execution gas gx plus r gx state gas, r the filler's state gas per unit of execution gas:
+r = 0 for junk registrations that overwrite non-zero slots (the attack after activation), r = s / e for new-slot
+junk (the pre-spam before activation). Its gas is capped by both budgets left after the higher-tipping work, and the
+block usage is U = max(ordE + gx + (kappa - 1) ordE, ordS + r gx). windows.py turns the gas into registrations, fees
+and queue length for each policy.
 """
 
 from __future__ import annotations
@@ -134,12 +137,14 @@ class State:
 
 
 class BlockModel:
-    def __init__(self, dp: DemandParams, state: State, floor: int = 1, gas_limit_target: int = G):
+    def __init__(self, dp: DemandParams, state: State, floor: int = 1, gas_limit_target: int = G, r: float = 0.0):
         self.dp, self.s, self.floor, self.gas_limit_target = dp, state, floor, gas_limit_target
+        self.r = r  # attacker state gas per unit of attacker execution gas
         self.records: list[dict] = []
 
     def _block(self, gas: int, commit: bool) -> dict:
-        """One block with `gas` attacker execution gas (capped by what is left after higher-tipping work)."""
+        """One block with `gas` attacker execution gas and r x gas state gas (capped by what both budgets leave after
+        higher-tipping work)."""
         dp, s = self.dp, self.s
         B, Gl = s.B, s.gas_limit
         m = dp.multiplier(s.Pbar)
@@ -154,12 +159,13 @@ class BlockModel:
             return max(0.0, f), RE - max(0.0, f) * E, RS - max(0.0, f) * S
 
         f_hi, RE, RS = take((1 - phi) * eE, (1 - phi) * eS, float(Gl), float(Gl))
-        cap = RE
-        gx = max(0, min(int(gas), int(RE)))
-        f_lo, RE, RS = take(phi * eE, phi * eS, RE - gx, RS)
+        r = self.r
+        cap = min(RE, RS / r) if r > 0 else RE
+        gx = max(0, min(int(gas), int(cap)))
+        f_lo, RE, RS = take(phi * eE, phi * eS, RE - gx, RS - r * gx)
         ordE = f_hi * (1 - phi) * eE + f_lo * phi * eE
         ordS = f_hi * (1 - phi) * eS + f_lo * phi * eS
-        U = int(round(max(ordE + gx + (dp.kappa - 1.0) * ordE, ordS)))
+        U = int(round(max(ordE + gx + (dp.kappa - 1.0) * ordE, ordS + r * gx)))
         out = dict(t=s.t, base_fee_wei=B, multiplier=m, ord_exec=ordE, ord_state=ordS, att_gas=gx, U=U,
                    B_next=next_base_fee(B, U, self.floor, Gl // 2), cap_after_hi=cap)
         if not commit:
@@ -190,7 +196,7 @@ class BlockModel:
         if base["U"] >= U_goal:
             return 0
         lo, hi = 0, int(base["cap_after_hi"]) + 1
-        a = max(0, int(math.ceil(U_goal - self.dp.kappa * base["ord_exec"])))
+        a = self._guess(base, U_goal, math.ceil)
         if self._block(a, commit=False)["U"] >= U_goal:
             hi = a
         while lo < hi:  # low-tip ordinary work may be crowded out: bisect
@@ -198,13 +204,45 @@ class BlockModel:
             lo, hi = (lo, mid) if self._block(mid, commit=False)["U"] >= U_goal else (mid + 1, hi)
         return lo
 
+    def gas_within_usage(self, U_max: int) -> int:
+        """Largest attacker gas with block usage <= U_max (0 if none)."""
+        base = self._block(0, commit=False)
+        if base["U"] > U_max:
+            return 0
+        lo, hi = 0, int(base["cap_after_hi"])
+        a = min(hi, self._guess(base, U_max, math.floor))
+        if self._block(a, commit=False)["U"] <= U_max:
+            if a == hi or self._block(a + 1, commit=False)["U"] > U_max:
+                return a
+            lo = a
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            lo, hi = (mid, hi) if self._block(mid, commit=False)["U"] <= U_max else (lo, mid - 1)
+        return lo
+
+    def _guess(self, base: dict, U: float, rnd) -> int:
+        """Attacker gas that brings the usage to U if no ordinary work is crowded out: the smaller of the gas that
+        does it through the execution budget and through the state budget."""
+        a = U - self.dp.kappa * base["ord_exec"]
+        if self.r > 0:
+            a = min(a, (U - base["ord_state"]) / self.r)
+        return max(0, int(rnd(a)))
+
     def hold_gas(self, B_h: int) -> int:
         """Attacker gas this block to reach and hold base fee B_h: full blocks on the way up, then up to the
-        gas target (more if needed to keep the base fee at B_h, less to let an overshoot decay)."""
+        gas target (more if needed to keep the base fee at B_h, less to let an overshoot decay).
+
+        A state-heavy filler (r > 0) instead writes as much as it can without pushing the next base fee above B_h
+        (or above where ordinary work alone takes it): with U = max(E, S), state gas up to the execution usage does
+        not move the base fee, so it fills the state budget to the target wherever state, not execution, binds."""
         s = self.s
         U = min_usage_for(s.B, B_h, self.floor, s.gas_limit // 2, s.gas_limit)
         if U is None:
             return int(self._block(0, commit=False)["cap_after_hi"])
+        if self.r > 0:
+            X = max(B_h, self._block(0, commit=False)["B_next"])
+            U_over = min_usage_for(s.B, X + 1, self.floor, s.gas_limit // 2, s.gas_limit)
+            return self.gas_within_usage(s.gas_limit if U_over is None else U_over - 1)
         if s.B <= B_h:
             U = max(U, s.gas_limit // 2)
         return self.gas_for_usage(U)
@@ -225,19 +263,21 @@ def settled_stats(bm: BlockModel, first: int = 3000, last: int = 7199) -> dict:
                 util_exec=float(s.ord_exec.median()) / G, demand_multiplier=float(s.multiplier.median()))
 
 
-def fork(bm: BlockModel) -> BlockModel:
-    """A fresh model starting from bm's current state."""
+def fork(bm: BlockModel, r: float | None = None) -> BlockModel:
+    """A fresh model starting from bm's current state (attacker state gas per execution gas r, default bm's)."""
     st = replace(bm.s, buckets=[list(b) for b in bm.s.buckets], t=0, cum_attacker_gas=0.0, arrived_E=0.0, included_E=0.0)
-    return BlockModel(bm.dp, st, bm.floor, bm.gas_limit_target)
+    return BlockModel(bm.dp, st, bm.floor, bm.gas_limit_target, bm.r if r is None else r)
 
 
-def hold_run(warm: BlockModel, B_h: int, min_blocks: int = 1200, window: int = 400, max_blocks: int = 20_000, rtol: float = 1e-6) -> dict:
-    """Ramp the base fee to B_h and hold it there with attacker gas, until the gas per block is stationary.
+def hold_run(warm: BlockModel, B_h: int, r: float = 0.0, min_blocks: int = 1200, window: int = 400, max_blocks: int = 20_000,
+             rtol: float = 1e-6) -> dict:
+    """Ramp the base fee to B_h and hold it there with attacker gas (execution gas, plus r state gas per unit),
+    until the gas per block is stationary.
 
-    Returns per-block arrays (base fee, attacker gas) and the stationary tail (mean gas per block over
+    Returns per-block arrays (base fee, attacker execution gas) and the stationary tail (mean gas per block over
     the last window, at base fee B_h), which windows.py uses to extend the path.
     """
-    bm = fork(warm)
+    bm = fork(warm, r)
     gas, B = [], []
     for i in range(max_blocks):
         r = bm.step(bm.hold_gas(B_h), record=False)

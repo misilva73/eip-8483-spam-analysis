@@ -76,3 +76,39 @@ def test_hold_gas_grows_with_the_level(warm):
     bm = warm["central"]
     tails = [BM.hold_run(bm, int(b * 1e9))["tail_gas"] for b in (0.01, 1, 100)]
     assert tails[0] < tails[1] < tails[2] < T_G
+
+
+def test_execution_only_filler_is_unchanged(warm):
+    """r = 0: the attacker's gas is capped by the execution budget alone and adds no state gas."""
+    bm = BM.fork(warm["central"])
+    assert bm.r == 0
+    base = bm._block(0, commit=False)
+    x = bm._block(10**7, commit=False)
+    assert x["ord_state"] == base["ord_state"] and x["U"] == round(max(bm.dp.kappa * x["ord_exec"] + 10**7, x["ord_state"]))
+
+
+def held_blocks(bm, B_h, r, blocks=1500):
+    m = BM.fork(bm, r)
+    return [m.step(m.hold_gas(B_h), record=False) for _ in range(blocks)]
+
+
+def test_state_filler_fills_the_state_target(inp, warm):
+    """A state-heavy filler held at a level fills the state budget to the target wherever state, not execution, binds:
+    at B0 in the low case (base fee at the floor, blocks below the target), and above B0 in the central case. At B0 in
+    the central case execution binds already, so there is no room without raising the base fee."""
+    j = inp.gas["constant"].attacker_new
+    r = j.s / j.e
+    for bm, B_h in ((warm["low"], warm["low"].s.B), (warm["central"], 10**9)):
+        held = held_blocks(bm, B_h, r)[-200:]
+        S = [x["ord_state"] + r * x["att_gas"] for x in held]
+        assert np.allclose(S, T_G, rtol=1e-3)
+        assert max(x["att_gas"] / j.e for x in held) <= T_G / j.s
+    held = held_blocks(warm["central"], warm["central"].s.B, r)[-200:]
+    assert max(x["att_gas"] / j.e for x in held) < 1
+
+
+def test_pre_spam_rate_rises_with_the_level(inp, warm):
+    j = inp.gas["constant"].attacker_new
+    bm = warm["central"]
+    rates = [BM.hold_run(bm, int(b * 1e9), j.s / j.e)["tail_gas"] / j.e for b in (0.01, 1, 100)]
+    assert 0 < rates[0] < rates[1] < rates[2] <= T_G / j.s
